@@ -97,7 +97,7 @@ For each of modules 0.1, 0.2, 0.3, 0.4 and 0.5, paste the debugging lab's **"Don
 
 ### Gate C: Capstone teardown verified clean
 
-The 0.6 capstone builds, with the CLI and a shell script, in **`us-east-1`**: a VPC, one public EC2 instance running a hello-world app, a security group scoped to your IP, and an S3 bucket for logs. Then a teardown script removes it all.
+The 0.6 capstone builds, with the CLI and a shell script, in **`us-east-1`**: a VPC, one public EC2 instance running `orders-api` (its smallest version: `/health` and `/version`), a security group scoped to your IP, and an S3 bucket for logs. Then a teardown script removes it all.
 
 **Contract the 0.6 module must follow** (so these checks work):
 
@@ -143,8 +143,8 @@ aws ec2 describe-volumes --filters Name=status,Values=available --query 'Volumes
 for r in $(aws ec2 describe-regions --query 'Regions[].RegionName' --output text); do
   aws ec2 describe-instances --region "$r" \
     --filters Name=instance-state-name,Values=pending,running,stopping,stopped \
-    --query 'Reservations[].Instances[].InstanceId' --output text | sed "s/^/$r\tinstance\t/"
-  aws ec2 describe-addresses --region "$r" --query 'Addresses[].PublicIp' --output text | sed "s/^/$r\telastic-ip\t/"
+    --query 'Reservations[].Instances[].InstanceId' --output text | sed "s/^/$r instance /"
+  aws ec2 describe-addresses --region "$r" --query 'Addresses[].PublicIp' --output text | sed "s/^/$r elastic-ip /"
 done
 # expect: no output
 ```
@@ -189,4 +189,4 @@ Plus the **1-page write-up** the capstone asks for: *what I built, what I broke,
 - **Drafted:** 2026-11-17; rewritten to the 0.0–0.6 spec on 2026-11-17.
 - **Run by a human end to end:** ❌ not yet.
 - **AWS CLI commands:** names, flags and output fields checked against `aws <cmd> help` in aws-cli 2.33.14. No AWS calls made against a real account. Tag Editor console path not yet click-checked.
-- **Depends on:** module 0.6 (not yet written) following the Gate C contract.
+- **Depends on:** module 0.6 (`phases/phase-0/06-capstone`, drafted 2026-12-12, not yet run by a human) following the Gate C contract. Its `build.sh` contract and reference scripts tag every resource `course=aws-devops-platform` + `phase=0`, print the bucket name, delete all object versions before the bucket, and create no NAT Gateway or Elastic IP.

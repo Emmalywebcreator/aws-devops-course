@@ -1,0 +1,18 @@
+# systemd unit for orders-api (Phase 0 edition).
+# build.sh fills in __APP_VERSION__ before the file reaches the server.
+[Unit]
+Description=orders-api (Phase 0 capstone)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+# DynamicUser: systemd invents a throwaway, unprivileged user for this service. The app never runs as root.
+DynamicUser=yes
+Environment=APP_VERSION=__APP_VERSION__
+Environment=PORT=8000
+ExecStart=/usr/bin/python3 /opt/orders-api/orders_api.py
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target
