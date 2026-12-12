@@ -7,7 +7,7 @@ Source of truth for module rules: [CLAUDE.md](CLAUDE.md) · template: [templates
 
 - **Stage:** Sessions A–C approved; Phase 0 modules 0.0–0.6 all written and reviewed (0.1 `020cf2e`; 0.2–0.5 PR #6; 0.6 drafted + reviewed 2026-12-12 on `feat/module-0.6`). Phase 2 exit contract + Phase 3 modules 3.1–3.5 drafted. Nothing run against AWS by a human yet; every `lastVerified` is null.
 - **Legacy content:** `index.html` (Module 0 + Months 1–6) remains published and unchanged.
-- **Exact next step:** commit + PR `feat/module-0.6`; then the **human run of Phase 0** (0.0–0.6, fix list #25) before Phase 1 session 7 (module 1.1).
+- **Exact next step:** commit + PR `feat/module-1.1`; then session 8 = module 1.2 (Dockerfile + Compose). The **human run of Phase 0** (fix list #25) is still outstanding and gates marking any Phase 0 module ✅.
 
 ## Session order (revised 2026-11-17, confirmed)
 
@@ -18,7 +18,7 @@ Source of truth for module rules: [CLAUDE.md](CLAUDE.md) · template: [templates
 | C | Scope drafts for 0.1–0.6 (`phases/phase-0/*/scope.md`, not published by the site) | ✅ approved (`1a0e80e`) |
 | — | **Gate: A, B, C approved** | |
 | 1–6 | Phase 0 modules 0.1 → 0.6 (one session each; labs/cost/qa agents; commit) | 🟦 all written + reviewed; awaiting human run |
-| 7–12 | Phase 1 modules 1.1 → 1.6 (1.4 may run before 1.3; 1.5 needs 1.3 + 1.4) | ⬜ |
+| 7–12 | Phase 1 modules 1.1 → 1.6 (1.4 may run before 1.3; 1.5 needs 1.3 + 1.4) | 🟨 1.1 written + reviewed (2026-12-12); 1.2 next |
 | 13–21 | Phase 2 modules 2.1 → 2.9 (2.4 after 2.2; 2.7 after 2.3) | ⬜ |
 | 22 | Contract reconciliation (Phase 2 output vs `phases/phase-2/CONTRACT.md`) | ⬜ |
 | 23 | Phase 3 fix-up (dangling Phase 1/2 references, re-run qa on 3.1–3.5) | ⬜ |
@@ -66,7 +66,7 @@ DoD columns: **T** full template · **H** every command run by a human · **C** 
 | 0 | 0.4 Python for ops (`04-python-ops`) | M0 Lesson 0.5 | 🟦 | ✅ | | ✅ | ✅ | ✅ | ✅ | ✅ (2026-12-12) | ✅ |
 | 0 | 0.5 AWS core mental model + CLI (`05-aws-core-cli`) | new (AUDIT B11, B13) | 🟦 | ✅ | | ✅ | ✅ | ✅ | ✅ | ✅ (2026-12-12) | ✅ |
 | 0 | 0.6 Capstone mini-project + Phase 0 gate (`06-capstone`) | new (must meet gate-rules.md Gate C contract) | 🟦 | ✅ | | ✅ | ✅ | ✅ | ✅ | ✅ (2026-12-12) | ✅ |
-| 1 | 1.1 The app: build and test locally | M1 W1 | ⬜ | | | | | | | | |
+| 1 | 1.1 The app: build and test locally (`phases/phase-1/01-app-local`) | M1 W1 | 🟦 | ✅ | | ✅ | ✅ | ✅ | ✅ | ✅ (2026-12-12) | ✅ |
 | 1 | 1.2 Containers: Dockerfile and Compose (install moved to 0.1, B-3) | M1 W2 | ⬜ | | | | | | | | |
 | 1 | 1.3 CI with GitHub Actions | M1 W4 (CI half) | ⬜ | | | | | | | | |
 | 1 | 1.4 IaC intro (Terraform, local state) | M2 W1 concepts + new | ⬜ | | | | | | | | |
@@ -173,6 +173,21 @@ Source: `qa` ×4 (one per module), `cost`, `labs` ×2, `voice`, run 2026-12-12 o
 - Every AWS/GitHub step in 0.2–0.5 still unrun by a human (fix list #25); NAT us-east-1 rate to re-confirm then.
 - README / `deploy.ps1` still describe the pre-Vercel publish path.
 
+## Fix list — 1.1 review (2026-12-12)
+
+Source: `qa`, `cost`, `labs`, `voice` on the 1.1 draft, 2026-12-12. All applied before the first commit.
+
+| # | Pri | Where | Problem | Fix |
+|---|---|---|---|---|
+| 56 | P1 | 1.1 Labs 1–5 | `requirements-dev.txt` never `git add`ed → Lab 5 fresh clone fails ("Could not open requirements file") | Lab 1 step 5 commits both requirements files; verification checks `git ls-files` |
+| 57 | P2 | 1.1 Lab 2 | Wrong-folder error quoted as `Error loading ASGI app`; real one is `ModuleNotFoundError: No module named 'app'` | Three start-up errors, one per cause |
+| 58 | P2 | 1.1 debug solution | `sort -f` is locale-dependent → "one line added" check could fail | `LC_ALL=C sort -f` |
+| 59 | P2 | 1.1 prereqs | No `git -C ~/aws-devops-course pull` (0.1 clones with `--depth 1`) | Added |
+| 60 | P2 | 1.1 Concepts/Labs | Python new since 0.4 unexplained: decorators, type hints, classes/inheritance, `**`, `yield`; fixture/monkeypatch had no "why"; `--host` unexplained but in self-check | Explained at first use; worked examples for `**` and monkeypatch |
+| 61 | P2 | 1.1 Labs 1, 2, 4 | No confirm after stopping uvicorn; Lab 1 didn't declare key/repo kept | `ss` / `lsof` confirms; "kept on purpose" list |
+| 62 | P3 | 1.1 | 422 name (RFC "Unprocessable Content" vs uvicorn "Unprocessable Entity"); `python -m pytest` reason; dead pydantic link; "every later module extends it" (2.1 doesn't); locale-dependent `ls | grep "No such file"` confirms; instruction comment inside a code block; `pip` unpinned | Fixed / cited (RFC 9110, pytest usage, FastAPI body-fields); `[ ! -e ]` confirms; pip 24.0 recorded in §10 (not in `toolsPinned`: the schema reads a two-part version as floating) |
+| 63 | P3 | MAPPING, CONTRACT | MAPPING said `httpx`; CONTRACT tree lacked `requirements-dev.txt` / `README.md`; local 3.12.3 vs container 3.12.16 unstated | Updated |
+
 ## Fix list — 0.6 review (2026-12-12)
 
 Source: `qa`, `cost`, `labs`, `voice` on the 0.6 draft, 2026-12-12. All applied before the first commit.
@@ -265,3 +280,4 @@ Network drill (M1 §1.5), 0.3b error table, M5 fail-a-gate demos, M3 failure inj
 | 2026-11-17 → 2026-11-20 | Sessions A–C approved (`1a0e80e`); module 0.1 (`020cf2e`); integration checklist (`96631e4`); modules 0.2–0.5 (`bbad1b4`) | `bash -n`; local dry runs; no AWS | Review 0.2–0.5 |
 | 2026-12-12 | qa ×4 / cost / labs ×2 / voice review of 0.2–0.5; fixes #31–#44 applied | `bash -n` all scripts; 0.2 install + subnet-calc in Docker; 0.3 check.sh 5 cases; 0.4 Labs 1–5 vs stub with locked deps; 0.5 vpc-up failure path with stub `aws`; site build: 22 warnings, same as before (all `lastVerified: null` / missing 0.6, 2.9 / no SITE_URL); no AWS or GitHub calls | PR → main; session 6 = 0.6 capstone |
 | 2026-12-12 | PR #6 merged (0.1–0.5). Module 0.6 written (`orders-api` stdlib app + systemd unit, `build.sh` contract + reference, teardown draft for the debugging lab, evidence/write-up templates); qa/cost/labs/voice review, fixes #45–#55; gate-rules + exit key aligned (port 8000, `orders-api`) | App run locally; `build.sh` / draft / fixed teardown against moto 5.2.7 (idempotent, user data byte-identical, `BucketNotEmpty` reproduced, clean teardown); `bash -n`; site build 18 warnings (0.6 adds only `lastVerified: null`, and clears five Phase 3 "0.6 missing" ones); no AWS or GitHub calls | PR; human run of Phase 0 |
+| 2026-12-12 | PR #7 merged (0.6). Module 1.1 written: `aws-devops-platform` repo, FastAPI `orders-api` (`/health`, `/version`, `GET`/`POST /orders`), pytest with fixtures, two-file pinned lock (`httpx2` instead of deprecated `httpx`), "works on my machine" debugging lab; qa/cost/labs/voice review, fixes #56–#63; MAPPING + CONTRACT aligned | Lab 1 lock generation reproduced; fresh pip-24.0 venv identical; 9 tests pass; all curl/422 outputs checked; debug lab end to end; labs agent ran every lab with a bare-repo origin (found #56); git flow replayed after the fix; site build: 1.1 adds only `lastVerified: null`; no GitHub calls | PR; module 1.2 |
