@@ -1,0 +1,20 @@
+# compose.yaml: run orders-api in a container with one command.
+#   docker compose up --build -d     build the image and start it in the background
+#   docker compose ps                is it running, and is it healthy?
+#   docker compose logs -f api       follow its output (Ctrl+C stops following, not the app)
+#   docker compose down              stop it and remove the container and its network
+services:
+  api:
+    build: .
+    image: orders-api:local
+    ports:
+      - "8000:8000"          # your computer's port 8000 -> the container's port 8000
+    environment:
+      APP_VERSION: compose
+    healthcheck:
+      # The slim image has no curl, so ask Python to fetch /health; any error means "unhealthy".
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
