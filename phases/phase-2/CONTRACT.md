@@ -40,7 +40,7 @@ aws-devops-platform/
 
 ## 2. Long-lived bootstrap (`infra/bootstrap/`, local or S3 state)
 
-Created in Phase 1.4–1.5 / 2.2 and kept through Phase 3 because it's cheap and everything depends on it.
+Created in Phase 1.4 (ECR repository) and 1.5 (OIDC provider, `gha-deploy` role) / 2.2 (state bucket) and kept through Phase 3 because it's cheap and everything depends on it.
 
 | Resource | Name | Notes |
 |---|---|---|
@@ -69,7 +69,7 @@ Ongoing cost (`us-east-1`, author's figures as of 2026-11-17, not yet checked ag
 | Item | Contract |
 |---|---|
 | Terraform CLI | **1.17.2** (exact, in `setup-terraform` `terraform_version` and local install); `required_version = "~> 1.17.0"` |
-| AWS provider | `~> 6.73` with `.terraform.lock.hcl` committed (6.73.0 at time of writing) |
+| AWS provider | `~> 6.73` with `.terraform.lock.hcl` committed (6.73.0 when this contract was drafted; 1.4's reference lock file pins 6.75.0, 2026-12-12) |
 | Region | `var.region`, default `us-east-1` |
 | Default tags | `course = "aws-devops-platform"`, `phase = "<n>"`, `env = var.env`, `managed_by = "terraform"` |
 | Backend key | `envs/<env>/terraform.tfstate` in the bootstrap state bucket |
