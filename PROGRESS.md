@@ -7,7 +7,7 @@ Source of truth for module rules: [CLAUDE.md](CLAUDE.md) · template: [templates
 
 - **Stage:** Sessions A–C approved; Phase 0 modules 0.0–0.6 all written and reviewed (0.1 `020cf2e`; 0.2–0.5 PR #6; 0.6 drafted + reviewed 2026-12-12 on `feat/module-0.6`). Phase 2 exit contract + Phase 3 modules 3.1–3.5 drafted. Nothing run against AWS by a human yet; every `lastVerified` is null.
 - **Legacy content:** `index.html` (Module 0 + Months 1–6) remains published and unchanged.
-- **Exact next step:** commit + PR `feat/module-1.2` (stacked on `feat/module-1.1`); then session 9 = module 1.3 (CI with GitHub Actions) or 1.4 (Terraform intro), which may run first. The **human run of Phase 0** (fix list #25) is still outstanding and gates marking any Phase 0 module ✅.
+- **Exact next step:** commit + PR `feat/module-1.3`; then session 10 = module 1.4 (Terraform intro, local state: ECR repo + GitHub OIDC role). The **human run of Phase 0** (fix list #25) is still outstanding and gates marking any Phase 0 module ✅.
 
 ## Session order (revised 2026-11-17, confirmed)
 
@@ -18,7 +18,7 @@ Source of truth for module rules: [CLAUDE.md](CLAUDE.md) · template: [templates
 | C | Scope drafts for 0.1–0.6 (`phases/phase-0/*/scope.md`, not published by the site) | ✅ approved (`1a0e80e`) |
 | — | **Gate: A, B, C approved** | |
 | 1–6 | Phase 0 modules 0.1 → 0.6 (one session each; labs/cost/qa agents; commit) | 🟦 all written + reviewed; awaiting human run |
-| 7–12 | Phase 1 modules 1.1 → 1.6 (1.4 may run before 1.3; 1.5 needs 1.3 + 1.4) | 🟨 1.1, 1.2 written + reviewed (2026-12-12); 1.3 next |
+| 7–12 | Phase 1 modules 1.1 → 1.6 (1.4 may run before 1.3; 1.5 needs 1.3 + 1.4) | 🟨 1.1–1.3 written + reviewed (2026-12-12); 1.4 next |
 | 13–21 | Phase 2 modules 2.1 → 2.9 (2.4 after 2.2; 2.7 after 2.3) | ⬜ |
 | 22 | Contract reconciliation (Phase 2 output vs `phases/phase-2/CONTRACT.md`) | ⬜ |
 | 23 | Phase 3 fix-up (dangling Phase 1/2 references, re-run qa on 3.1–3.5) | ⬜ |
@@ -68,7 +68,7 @@ DoD columns: **T** full template · **H** every command run by a human · **C** 
 | 0 | 0.6 Capstone mini-project + Phase 0 gate (`06-capstone`) | new (must meet gate-rules.md Gate C contract) | 🟦 | ✅ | | ✅ | ✅ | ✅ | ✅ | ✅ (2026-12-12) | ✅ |
 | 1 | 1.1 The app: build and test locally (`phases/phase-1/01-app-local`) | M1 W1 | 🟦 | ✅ | | ✅ | ✅ | ✅ | ✅ | ✅ (2026-12-12) | ✅ |
 | 1 | 1.2 Containers: Dockerfile and Compose (`phases/phase-1/02-containers`) | M1 W2 | 🟦 | ✅ | | ✅ | ✅ | ✅ | ✅ | ✅ (2026-12-12) | ✅ |
-| 1 | 1.3 CI with GitHub Actions | M1 W4 (CI half) | ⬜ | | | | | | | | |
+| 1 | 1.3 Continuous integration with GitHub Actions (`phases/phase-1/03-ci-github-actions`) | M1 W4 (CI half) | 🟦 | ✅ | | ✅ | ✅ | ✅ | ✅ | ✅ (2026-12-12) | ✅ |
 | 1 | 1.4 IaC intro (Terraform, local state) | M2 W1 concepts + new | ⬜ | | | | | | | | |
 | 1 | 1.5 CI publishes to ECR via OIDC | M1 W3 (ECR) + W4 (OIDC) | ⬜ | | | | | | | | |
 | 1 | 1.6 Phase 1 gate | M1 W6 + new | ⬜ | | | | | | | | |
@@ -172,6 +172,18 @@ Source: `qa` ×4 (one per module), `cost`, `labs` ×2, `voice`, run 2026-12-12 o
 - Labs are not one-directory-per-lab in 0.2 and 0.4 (CLAUDE.md convention) — needs restructure or an agreed exception.
 - Every AWS/GitHub step in 0.2–0.5 still unrun by a human (fix list #25); NAT us-east-1 rate to re-confirm then.
 - README / `deploy.ps1` still describe the pre-Vercel publish path.
+
+## Fix list — 1.3 review (2026-12-12)
+
+Source: `qa`, `cost`, `labs`, `voice` on the 1.3 draft, 2026-12-12. All applied before the first commit.
+
+| # | Pri | Where | Problem | Fix |
+|---|---|---|---|---|
+| 71 | P1 | 1.3 Lab 2 | `sed s/"status": "ok"/…/` also changed the docstring (2 lines); verification grep expected 1, printed 2 | Anchored on `return {"status": "ok"}`; grep likewise; macOS form written out |
+| 72 | P2 | 1.3 Labs nav / Lab 3 | "Start each lab on main" vs Lab 3 continuing `feature/ci` (no ci.yml on main yet) | Nav line corrected; Lab 3 opens with `git switch feature/ci` |
+| 73 | P2 | 1.3 §4 | Out-of-minutes claim outdated (spending limit → budgets; blocked only without a payment method); 2,000-minute figure untraced; `costAssumptions: "none"` for metered minutes; run estimate 15 vs ~8 | Reworded + budgets link; 2,000 confirmed on github.com/pricing + billing docs; real assumptions line; per-lab run count |
+| 74 | P2 | 1.3 Concepts/Lab 1 | Token / least privilege, `${{ }}` / concurrency group, base branch, required check / ruleset undefined; dense browser steps with inconsistent check names | Defined; numbered steps; "CI / test" throughout |
+| 75 | P3 | 1.3 | `github.ref` for PRs is `refs/pull/N/merge`; vague "supply-chain" promise; `runner-image` key vs Phase 3's `runner`; setup-python step title; curl `(56)` text and same-line output; squash-merge breaks `branch -d`; `branch -D` exit 1; Done-when couldn't show "only the two fixes"; no `ls-remote` confirm; kept PRs/logs/cache not described; `\s` in BSD grep | All fixed |
 
 ## Fix list — 1.2 review (2026-12-12)
 
@@ -296,3 +308,4 @@ Network drill (M1 §1.5), 0.3b error table, M5 fail-a-gate demos, M3 failure inj
 | 2026-12-12 | PR #6 merged (0.1–0.5). Module 0.6 written (`orders-api` stdlib app + systemd unit, `build.sh` contract + reference, teardown draft for the debugging lab, evidence/write-up templates); qa/cost/labs/voice review, fixes #45–#55; gate-rules + exit key aligned (port 8000, `orders-api`) | App run locally; `build.sh` / draft / fixed teardown against moto 5.2.7 (idempotent, user data byte-identical, `BucketNotEmpty` reproduced, clean teardown); `bash -n`; site build 18 warnings (0.6 adds only `lastVerified: null`, and clears five Phase 3 "0.6 missing" ones); no AWS or GitHub calls | PR; human run of Phase 0 |
 | 2026-12-12 | PR #7 merged (0.6). Module 1.1 written: `aws-devops-platform` repo, FastAPI `orders-api` (`/health`, `/version`, `GET`/`POST /orders`), pytest with fixtures, two-file pinned lock (`httpx2` instead of deprecated `httpx`), "works on my machine" debugging lab; qa/cost/labs/voice review, fixes #56–#63; MAPPING + CONTRACT aligned | Lab 1 lock generation reproduced; fresh pip-24.0 venv identical; 9 tests pass; all curl/422 outputs checked; debug lab end to end; labs agent ran every lab with a bare-repo origin (found #56); git flow replayed after the fix; site build: 1.1 adds only `lastVerified: null`; no GitHub calls | PR; module 1.2 |
 | 2026-12-12 | Module 1.2 written on `feat/module-1.2` (stacked on 1.1): Compose/buildx apt pins, Dockerfile on `python:3.12.16-slim` (non-root uid 10001, cache-ordered), `.dockerignore` with build-context demo, `compose.yaml` with Python healthcheck, legacy network drill kept, curl-less healthcheck debugging lab; qa/cost/labs/voice review, fixes #64–#70 | Built + ran with Docker 29.1.3 (legacy builder, Compose v5.8.1; pinned compose 2.40.3 / buildx 0.30.1 not installable without sudo, download denied); every curl, drill fault and debug step observed; `.dockerignore` fix re-tested; session's dangling images removed | PR; module 1.3 |
+| 2026-12-12 | PRs #8 (1.1) and #9 (1.2) merged. Module 1.3 written: `ci.yml` (test job on Python 3.12.16 with pip cache; image job `needs: test` with build + smoke test; `permissions: contents: read`, concurrency, timeouts; checkout/setup-python @v7, ubuntu-24.04), red-build lab, two-stage debugging lab (base-branch filter, missing requirements file); qa/cost/labs/voice review, fixes #71–#75 | Job commands run in `python:3.12.16-slim` and local Docker; debug-lab errors captured; action inputs checked against `action.yml` @v7; Python 3.12.16 in the runner manifest; free-plan rulesets public-only and 2,000 minutes confirmed in GitHub docs/pricing; labs agent replayed every git step with a bare origin; no real Actions run | PR; module 1.4 |
