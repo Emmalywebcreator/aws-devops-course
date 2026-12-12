@@ -38,9 +38,18 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
 
+class QuietServer(ThreadingHTTPServer):
+    def handle_error(self, request, client_address):
+        # A client that gives up (e.g. a timeout on /slow) closes the connection before
+        # the reply is sent. That's expected in these labs, so don't print a traceback.
+        if isinstance(sys.exc_info()[1], (BrokenPipeError, ConnectionResetError)):
+            return
+        super().handle_error(request, client_address)
+
+
 if __name__ == "__main__":
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 8000
-    server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    server = QuietServer(("127.0.0.1", port), Handler)
     print(f"stub API on http://127.0.0.1:{port}  (Ctrl+C to stop)")
     try:
         server.serve_forever()

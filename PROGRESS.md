@@ -5,19 +5,19 @@ Source of truth for module rules: [CLAUDE.md](CLAUDE.md) · template: [templates
 
 ## Current position
 
-- **Stage:** Phase 0 diagnostic + gate drafted; Module 0.0 drafted and reviewed (labs/cost/qa fixes applied); Stage 4 mapping approved (MAPPING.md); Phase 2 exit contract + Phase 3 modules 3.1–3.5 drafted. Nothing run against AWS yet.
+- **Stage:** Sessions A–C approved; Phase 0 modules 0.0–0.5 written and reviewed (0.1 in `020cf2e`; 0.2–0.5 reviewed by qa/cost/labs/voice 2026-12-12, fixes applied — see "Fix list — 0.2–0.5 review"). 0.6 is scope only. Phase 2 exit contract + Phase 3 modules 3.1–3.5 drafted. Nothing run against AWS by a human yet; every `lastVerified` is null.
 - **Legacy content:** `index.html` (Module 0 + Months 1–6) remains published and unchanged.
-- **Exact next step:** your approval of Sessions A, B and C (below); then session 1 = module 0.1.
+- **Exact next step:** merge `feat/module-0.2-0.5` (PR); then session 6 = module 0.6 capstone + Phase 0 exit gate.
 
 ## Session order (revised 2026-11-17, confirmed)
 
 | # | Session | Status |
 |---|---|---|
 | A | Backfill `lastVerified` (0.0, 3.1–3.5); EKS minor-version pin; `/version` → 1.1 | 🟨 done except the backfill — **needs a human run** (see below) · `be8ff20` |
-| B | Close MAPPING gaps: ADRs → 2.9, WSL → 0.1, Docker → 0.1, new 3.6 capstone | 🟨 awaiting approval · `e439c9c` |
-| C | Scope drafts for 0.1–0.6 (`phases/phase-0/*/scope.md`, not published by the site) | 🟨 awaiting approval |
+| B | Close MAPPING gaps: ADRs → 2.9, WSL → 0.1, Docker → 0.1, new 3.6 capstone | ✅ approved (`1a0e80e`) · `e439c9c` |
+| C | Scope drafts for 0.1–0.6 (`phases/phase-0/*/scope.md`, not published by the site) | ✅ approved (`1a0e80e`) |
 | — | **Gate: A, B, C approved** | |
-| 1–6 | Phase 0 modules 0.1 → 0.6 (one session each; labs/cost/qa agents; commit) | ⬜ |
+| 1–6 | Phase 0 modules 0.1 → 0.6 (one session each; labs/cost/qa agents; commit) | 🟨 0.1–0.5 written + reviewed; 0.6 next |
 | 7–12 | Phase 1 modules 1.1 → 1.6 (1.4 may run before 1.3; 1.5 needs 1.3 + 1.4) | ⬜ |
 | 13–21 | Phase 2 modules 2.1 → 2.9 (2.4 after 2.2; 2.7 after 2.3) | ⬜ |
 | 22 | Contract reconciliation (Phase 2 output vs `phases/phase-2/CONTRACT.md`) | ⬜ |
@@ -33,7 +33,7 @@ Source of truth for module rules: [CLAUDE.md](CLAUDE.md) · template: [templates
 - [x] `templates/module.md` (10 required sections)
 - [x] `/assessments/`, `/phases/phase-0` … `phase-3` (empty, `.gitkeep`)
 - [x] Subagents: `.claude/agents/labs.md`, `cost.md`, `qa.md`, `voice.md`
-- [ ] `/site/` build/publish path decided (GitHub Pages vs current Vercel setup — README/`deploy.ps1` disagree with CLAUDE.md)
+- [x] `/site/` build/publish path decided: Eleventy on Vercel (`f015838`, CLAUDE.md). README/`deploy.ps1` still to be aligned.
 
 ## Open decisions
 
@@ -60,11 +60,11 @@ DoD columns: **T** full template · **H** every command run by a human · **C** 
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | 0 | Phase 0 diagnostic + gate rules (`/assessments/`; keys in `/solutions/assessments/`) — 0.0–0.6 spec numbering | Start-page self-assessment (self-reported only) | 🟨 | n/a | | ✅ | n/a | ✅ | ✅ | ✅ (qa A, fixed in fa25779) | ✅ |
 | 0 | 0.0 Account safety & billing guardrails (`phases/phase-0/00-account-safety`) | M0 Lesson 0.7 + new (AUDIT B2) | 🟦 | ✅ | | ✅ | ✅ | ✅ | ✅ | ✅* | ✅ |
-| 0 | 0.1 Linux & the shell (`01-linux-shell`, scope.md drafted) | M0 Lessons 0.1, 0.2, 0.2b, 0.6 | 🟨 scope | | | | | | | | |
-| 0 | 0.2 Networking fundamentals (`02-networking`, scope.md drafted) | M0 Lessons 0.3, 0.3b | 🟨 scope | | | | | | | | |
-| 0 | 0.3 Git & GitHub workflows (`03-git-github`, scope.md drafted) | M0 Lesson 0.4 | 🟨 scope | | | | | | | | |
-| 0 | 0.4 Python for ops (`04-python-ops`, scope.md drafted) | M0 Lesson 0.5 | 🟨 scope | | | | | | | | |
-| 0 | 0.5 AWS core mental model + CLI (`05-aws-core-cli`, scope.md drafted) | new (AUDIT B11, B13) | 🟨 scope | | | | | | | | |
+| 0 | 0.1 Linux & the shell (`01-linux-shell`) | M0 Lessons 0.1, 0.2, 0.2b, 0.6 | 🟦 | ✅ | | ✅ | ✅ | ✅ | ✅ | ✅ (`020cf2e`) | ✅ |
+| 0 | 0.2 Networking fundamentals (`02-networking`) | M0 Lessons 0.3, 0.3b | 🟦 | ✅ | | ✅ | ✅ | ✅ | ✅ | ✅ (2026-12-12) | ✅ |
+| 0 | 0.3 Git & GitHub workflows (`03-git-github`) | M0 Lesson 0.4 | 🟦 | ✅ | | ✅ | ✅ | ✅ | ✅ | ✅ (2026-12-12) | ✅ |
+| 0 | 0.4 Python for ops (`04-python-ops`) | M0 Lesson 0.5 | 🟦 | ✅ | | ✅ | ✅ | ✅ | ✅ | ✅ (2026-12-12) | ✅ |
+| 0 | 0.5 AWS core mental model + CLI (`05-aws-core-cli`) | new (AUDIT B11, B13) | 🟦 | ✅ | | ✅ | ✅ | ✅ | ✅ | ✅ (2026-12-12) | ✅ |
 | 0 | 0.6 Capstone mini-project + Phase 0 gate (`06-capstone`, scope.md drafted) | new (must meet gate-rules.md Gate C contract) | 🟨 scope | | | | | | | | |
 | 1 | 1.1 The app: build and test locally | M1 W1 | ⬜ | | | | | | | | |
 | 1 | 1.2 Containers: Dockerfile and Compose (install moved to 0.1, B-3) | M1 W2 | ⬜ | | | | | | | | |
@@ -146,6 +146,33 @@ Source: `qa` (part A: assessments + Phase 0; part B: Phase 3 + contract) and `co
 
 **Status (2026-11-17):** A `fa25779` · B `d9a6e80` · C `53ddbe7` · D `c453419` · E `956788f` · F `86aa1df` · G `169416b` · H `63d297f` · I (this commit) — all items done **except #25** (live pricing check + human run of every module), which stays open. Remaining `TODO(verify)`: 3.3 time-to-alarm; assessments `DescribeAlarms` pricing.
 
+## Fix list — 0.2–0.5 review (2026-12-12)
+
+Source: `qa` ×4 (one per module), `cost`, `labs` ×2, `voice`, run 2026-12-12 on `bbad1b4`. Fixes applied the same day, one pass per module, uncommitted at time of writing (will land as one commit on `feat/module-0.2-0.5`).
+
+| # | Pri | Where | Problem | Fix |
+|---|---|---|---|---|
+| 31 | P1 | 0.2 `install-tools.sh` | `ca-certificates` pin superseded 2026-11-30 → apt exit 100, Labs 1/3/4 + debug lab dead | Pin dropped; documented as pin exception (Ubuntu `-updates` keeps only latest; trust store must be current) |
+| 32 | P1 | 0.2 Lab 3 | By-name curl gives `(28)` not `(6)` on WSL (Docker DNS forwards, ~8 s) | `-m 20`, expected output + self-check Q6 updated |
+| 33 | P1 | 0.3 `check.sh` | Correct one-line answer failed the order check | Compare character positions; also checks fresh clone exists (8 checks) |
+| 34 | P1 | 0.5 Lab 2 → 5 | Lab 2 EC2 left running across labs (idle EC2 rule) | Per-lab teardowns; Lab 2 instance terminated by default end of Lab 4; debug lab own teardown |
+| 35 | P1 | 0.5 Labs 2–5, debug | `$BUCKET`/`$LABS`/`$INSTANCE_ID` lost in new terminal → NAT bills while proof never appears | New `labs/p0-env.sh` re-derives by tag; `${VAR:?}` guards before NAT |
+| 36 | P1 | 0.5 Lab 4 | `--policy-input-list file://… file://…` not expanded by CLI | `"$(cat …)"` form (checked via `--debug`, not against AWS) |
+| 37 | P2 | 0.2, 0.3, 0.4, 0.5 | Forward references (0.2→0.5, 0.3→0.4, 0.4/0.5 "later modules") | Removed |
+| 38 | P2 | 0.5 `vpc-up.sh` / `vpc-down.sh` | Errors inside `$(…)` didn't stop; DNS hostnames only set on create; IGW lookup unscoped; `DependencyViolation` aborted | `|| exit 1` + empty checks; attribute set every run; VPC-scoped lookup; retry ×6 |
+| 39 | P2 | 0.5 | Wrong claims: role creds "can't leak"; stopped-instance billing; thin S3 citations; CloudShell undated | Corrected + cited; "UI as of 2026-11-19 (not yet re-checked)" |
+| 40 | P2 | 0.5 cost | Lab 5 skip figure 1.10 (missing EIP/instance); table counts untraceable; pricing TODO | 1.47/day with math; counts restated; prices checked 2026-12-12 vs AWS price-list feeds (NAT rate partly — re-confirm on human run) |
+| 41 | P2 | 0.4 | Transitive deps unpinned (botocore 1.44.23 installed); time 8–10h vs table 10–10.5h; 0.2 missing from prereqs; `aws login` TODO | Full lock in `requirements.txt`; 10–11h; 0.2 added; TODO closed (boto3 needs CRT + would be admin session; cited sdkref) |
+| 42 | P2 | 0.3 | OpenSSH unpinned; teardown deleted local key before GitHub key; filter-repo wording stale | `openssh 9.6p1`; GitHub-first teardown + `ssh -T` confirm; `--sensitive-data-removal` per GitHub docs |
+| 43 | P2 | all four | Voice: undefined jargon (`$(…)`, functions, heredocs, `HEAD`, AZ, S3, SSRF, idempotent), wall-of-text IAM/VPC concepts | Defined at first use; IAM glossary + labelled policy; packet-path worked example |
+| 44 | P3 | various | subnet-calc leading zeros + non-AWS prefixes; duplicate log handler; stub tracebacks; solution file names; `dig +trace` on WSL; per-lab teardowns in 0.2/0.3; costAssumptions vs prose | Fixed |
+
+**Open after this pass**
+- macOS `sed -i ''` form in 0.4 Lab 6 / teardown — `TODO(verify)` on a Mac.
+- Labs are not one-directory-per-lab in 0.2 and 0.4 (CLAUDE.md convention) — needs restructure or an agreed exception.
+- Every AWS/GitHub step in 0.2–0.5 still unrun by a human (fix list #25); NAT us-east-1 rate to re-confirm then.
+- README / `deploy.ps1` still describe the pre-Vercel publish path.
+
 ## Backlog from AUDIT.md
 
 ### P1 — Learner level and hard blockers (AUDIT §5 🔴)
@@ -215,3 +242,5 @@ Network drill (M1 §1.5), 0.3b error table, M5 fail-a-gate demos, M3 failure inj
 | 2026-11-17 | Phase 0 entry diagnostic (12 Q + 3 tasks), gate rules (placement + exit gate), answer keys in `/solutions/assessments/`. Proposed P0-M01…M09 numbering (feeds D1). | T1 + T2 local steps dry-run on WSL 2; AWS CLI flags checked via `aws help`; no real-account run | Human run of diagnostic; qa pass on citations; confirm module order in D1 |
 | 2026-11-17 | Module 0.0 written + labs/cost/qa reviews applied; MAPPING.md (Stage 4) approved; Phase 2 exit contract; Phase 3 modules 3.1–3.5 with incident labs + solutions | bash -n on all scripts; CLI flags via `aws help`; tool versions from registries; scanner binaries NOT run (download blocked) | Human run of 0.0; assessment renumbering; qa/labs/cost agents on Phase 3 |
 | 2026-11-17 | Course-wide qa (×2) + cost review; prioritized fix list; fixes A–I committed module by module | All bash blocks `bash -n`; versions from registries; no AWS calls | Fix list #25 (human run + live prices) |
+| 2026-11-17 → 2026-11-20 | Sessions A–C approved (`1a0e80e`); module 0.1 (`020cf2e`); integration checklist (`96631e4`); modules 0.2–0.5 (`bbad1b4`) | `bash -n`; local dry runs; no AWS | Review 0.2–0.5 |
+| 2026-12-12 | qa ×4 / cost / labs ×2 / voice review of 0.2–0.5; fixes #31–#44 applied | `bash -n` all scripts; 0.2 install + subnet-calc in Docker; 0.3 check.sh 5 cases; 0.4 Labs 1–5 vs stub with locked deps; 0.5 vpc-up failure path with stub `aws`; site build: 22 warnings, same as before (all `lastVerified: null` / missing 0.6, 2.9 / no SITE_URL); no AWS or GitHub calls | PR → main; session 6 = 0.6 capstone |

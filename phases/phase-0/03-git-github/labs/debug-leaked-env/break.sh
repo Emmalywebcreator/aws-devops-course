@@ -3,7 +3,7 @@
 # Learners: run this, don't read it. The diagnosis is in ../../solutions/debugging-lab.md.
 #
 #   bash break.sh                 builds ~/p0-git-debug  (remote.git = the "GitHub" copy, work = your clone)
-#   bash break.sh /some/folder    builds it somewhere else (module 0.4 uses this to rebuild the repo)
+#   bash break.sh /some/folder    builds it somewhere else
 #
 # The "secret" is AWS's own documentation example key. It is not a real credential.
 set -euo pipefail

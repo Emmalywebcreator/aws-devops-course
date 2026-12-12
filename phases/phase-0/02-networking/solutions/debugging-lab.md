@@ -19,7 +19,7 @@
    docker exec p0-net-broken ip route add default via "$GW"
    docker exec p0-net-broken ping -c 2 -W 3 1.1.1.1      # 0% packet loss now
    ```
-4. **Test a name.** `curl` still gives `(6)`. Now the evidence points at DNS for real: `dig +time=2 +tries=1 example.com` times out talking to `192.0.2.53`. Ask a known-good resolver directly: `dig +short example.com @1.1.1.1` returns an address. Network fine, resolver wrong.
+4. **Test a name.** `curl` still fails, now with either `(6) Could not resolve host` or, with `-m 5`, `(28) Resolving timed out`. Note the word *Resolving*: a `(28)` during name resolution is a DNS timeout, not a firewall drop. Now the evidence points at DNS for real: `dig +time=2 +tries=1 example.com` times out talking to `192.0.2.53`. Ask a known-good resolver directly: `dig +short example.com @1.1.1.1` returns an address. Network fine, resolver wrong.
 5. **Fix DNS.** `docker exec p0-net-broken bash -c 'echo "nameserver 1.1.1.1" > /etc/resolv.conf'`.
 6. **Test the application.** `docker exec p0-net-broken curl -sS -m 10 -o /dev/null -w '%{http_code}\n' https://example.com` → `200`.
 
@@ -34,6 +34,6 @@ An **egress block** (for example a container attached only to an `--internal` Do
 
 ## Why this order matters
 
-`curl: (6)` was the *first* thing you saw but the *second* thing broken. If you had fixed DNS first, `curl` would have moved on to `(7)` or `(28)`, with no sign that DNS had been the lesser problem. Testing the lowest layer first (address → name → application) finds the real order every time.
+`curl: (6)` was the *first* thing you saw but not the only thing broken. If you had fixed DNS first, `curl` would still say `(6)`: the DNS query to `1.1.1.1` can't leave the container without a route either. The error wouldn't change at all, so it would look as if your DNS fix had done nothing, and the routing fault underneath would stay hidden. Testing the lowest layer first (address → name → application) finds the real order every time.
 
 Sources: https://curl.se/libcurl/c/libcurl-errors.html · https://www.rfc-editor.org/rfc/rfc5737 · https://docs.docker.com/engine/network/

@@ -1,2 +1,13 @@
+# Exact versions for Module 0.4. The first two are what the labs use; the rest are the
+# packages they pull in, pinned too so every install gets the same code.
 requests==2.34.2
 boto3==1.44.4
+botocore==1.44.4
+certifi==2026.11.20
+charset-normalizer==3.5.3
+idna==3.22
+jmespath==1.1.0
+python-dateutil==2.9.0.post0
+s3transfer==0.19.3
+six==1.17.0
+urllib3==2.8.0
