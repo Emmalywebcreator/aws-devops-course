@@ -14,7 +14,7 @@ Phase 0 scope follows the 0.0–0.6 spec.
 | # | Decision | Proposed | Why |
 |---|---|---|---|
 | M-1 | Where ECS first appears | **Phase 2** (moved out of Month 1 Week 3) | CLAUDE.md puts ECS in Phase 2. Phase 1 deploys stop at "image pushed to ECR". |
-| M-2 | What "IaC intro" in Phase 1 is | **Terraform basics on small, cheap resources**: ECR repo + GitHub OIDC role, local state | Phase 2 then adds remote state, modules and the ECS stack. One tool, two depths, no throwaway CloudFormation. |
+| M-2 | What "IaC intro" in Phase 1 is | **Terraform basics on small, cheap resources**: ECR repo + GitHub OIDC role, local state (ECR in 1.4, OIDC role in 1.5: revised 2026-12-12) | Phase 2 then adds remote state, modules and the ECS stack. One tool, two depths, no throwaway CloudFormation. |
 | M-3 | Multi-env (dev/staging/prod, prod-as-plan) | **Phase 3** | CLAUDE.md. Phase 1–2 use **one environment** (`dev`) throughout. |
 | M-4 | Approval gates (Month 3) | **Keep in Phase 2** as a manual approval before blue/green traffic shift in the single env. Prod-environment approvals → Phase 3. | Approval-before-shift is part of safe releases. Environment promotion is multi-env. |
 | M-5 | HTTPS + custom domain (Month 2 Week 3) | **Phase 2, optional track.** The default path is HTTP on the ALB DNS name, with no domain purchase. | Resolves AUDIT B16 / D5. A domain is a money and card blocker. |
@@ -61,8 +61,8 @@ Legend: **→** where it goes · ⤴ moved to Phase 3 (to be logged in PROGRESS.
 | 1.1 | The app: build and test locally — **`orders-api`**, the same app first deployed in 0.6 | M1 W1 | `app/` (incl. `GET /health`, `GET /version`, `APP_VERSION` — M-8a), `tests/`, `requirements.txt` (pinned) |
 | 1.2 | Containers: Dockerfile and Compose | M1 W2 (Docker already installed in 0.1 — B-3) | `Dockerfile`, `compose.yaml` |
 | 1.3 | Continuous integration with GitHub Actions | M1 W4 (CI half) | `.github/workflows/ci.yml` |
-| 1.4 | Infrastructure as Code intro (Terraform, local state) | M2 W1 concepts + **new** | `infra/bootstrap/` (ECR repo, OIDC role) |
-| 1.5 | CI publishes images to ECR via OIDC | M1 W3 (ECR) + M1 W4 (OIDC) | `ci.yml` push job |
+| 1.4 | Infrastructure as Code intro (Terraform, local state) | M2 W1 concepts + **new** | `infra/bootstrap/` (ECR repo + lifecycle policy). *Revised 2026-12-12 (user decision): the OIDC provider + role move to 1.5, next to the workflow that uses them.* |
+| 1.5 | CI publishes images to ECR via OIDC | M1 W3 (ECR) + M1 W4 (OIDC) | `infra/bootstrap/` OIDC provider + `gha-deploy` role (Terraform), `ci.yml` push job |
 | 1.6 | Phase 1 gate | M1 W6 + **new** gate | `docs/phase-1-evidence.md` |
 | 2.1 | ECS on Fargate by hand (CLI): task vs service, ALB | M1 W3 | `scripts/vpc-up.sh` / `vpc-down.sh` (from 0.5, no-NAT mode); ECS resources torn down same session |
 | 2.2 | Terraform for real: remote state, modules, network + ECS | M2 W1–W2, W4 | `infra/` modules + `envs/dev` |
