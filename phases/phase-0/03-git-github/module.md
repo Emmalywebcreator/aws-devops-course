@@ -5,13 +5,14 @@ title: "Git & GitHub workflows"
 goal: "Work on a team repo without breaking it."
 timeEstimate: "5-6h"
 costEstimate: "$0"
-costAssumptions: "none"
+costAssumptions: "free GitHub personal plan (checked 2026-11-18), no AWS; skip teardown = $0/day"
 lastVerified: null
 prerequisites: ["0.1"]
 hasDebuggingLab: true
 hasTeardown: true
 toolsPinned:
   "git": "2.43.0"
+  "openssh": "9.6p1"
 ---
 
 # Phase 0 · Module 0.3 — Git & GitHub workflows
@@ -23,8 +24,8 @@ Work on a team repo without breaking it.
 ## 2. Prerequisites
 
 - **Modules:** [0.1 Linux & the shell](../01-linux-shell/module.md) (a shell, files, and SSH keys).
-- **Tools installed:** `git` 2.43.0 or newer (Ubuntu 24.04 ships 2.43.0; check with `git --version`), `ssh` and `ssh-keygen` (from 0.1).
-- **Access:** a GitHub account. If you don't have one, create it at https://github.com/signup (UI as of 2026-11-18) and turn on two-factor authentication. A free personal account is enough: private repositories are free.
+- **Tools installed:** `git` (tested with 2.43.0, which Ubuntu 24.04 ships; check with `git --version`), `ssh` and `ssh-keygen` (tested with OpenSSH 9.6p1, from 0.1; check with `ssh -V`).
+- **Access:** a GitHub account. If you don't have one, create it at https://github.com/signup (UI as of 2026-11-18) and turn on two-factor authentication (a second sign-in check, the same idea as MFA in [0.0](../00-account-safety/module.md)). A free personal account is enough: private repositories are free.
 - Update the course clone for the lab files: `git -C ~/aws-devops-course pull`.
 
 ## 3. Time estimate
@@ -66,7 +67,10 @@ Work on a team repo without breaking it.
 ### Branches, merging and rebasing
 
 - **Problem it solves:** you want to work on something without disturbing the stable line, and combine the work later.
-- **How it works:** a **branch** is just a movable label pointing at a commit. `main` is the usual stable line. **Merge:** combine another branch's work into the current one, keeping both histories and adding a merge commit if they diverged. **Rebase:** replay your commits on top of another branch, so history looks like one straight line (and your commits get new IDs). Rule of thumb: never rebase commits that other people already have. This course uses merges.
+- **How it works:** a **branch** is just a movable label pointing at a commit. `main` is the usual stable line. There are two ways to combine branches; this course uses merges.
+  - **Merge** combines another branch's work into the current one. Both histories are kept, and Git adds a merge commit if they diverged.
+  - **Rebase** replays your commits on top of another branch, so history looks like one straight line. Your commits get new IDs, so never rebase commits that other people already have.
+
   When two branches change the *same lines*, Git can't choose, and stops with a **merge conflict**. You pick the result, mark it resolved, and commit.
 - **The command that shows it:** `git branch`, `git log --graph`, and the `<<<<<<<` markers Git puts in a conflicted file.
 - **Applied in:** Labs 1 and 2.
@@ -88,6 +92,8 @@ Work on a team repo without breaking it.
 - **Source:** https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository
 
 ### Undoing things: pick the right tool
+
+**`HEAD`** means "the commit you are on now". `HEAD~1` means "the one before it".
 
 | Situation | Tool | What it does | Safe on shared history? |
 |---|---|---|---|
@@ -148,7 +154,7 @@ git status --porcelain | wc -l     # expect: 0
 git branch --list feature/dessert | wc -l   # expect: 0
 ```
 
-- **Teardown command:** none yet (the repo is removed in section 9).
+- **Teardown command:** only if you stop here and won't continue: `rm -rf ~/p0-git-practice`. Confirm: `ls ~/p0-git-practice 2>&1` prints `No such file or directory`. Otherwise keep it; Labs 2–5 build on it.
 - **Cost note:** USD 0.
 
 ### Lab 2 — Create and resolve a merge conflict
@@ -194,7 +200,7 @@ git log --merges --oneline | wc -l # expect: 1
 git status --porcelain | wc -l     # expect: 0
 ```
 
-- **Teardown command:** none yet.
+- **Teardown command:** only if you stop here: same as Lab 1 (`rm -rf ~/p0-git-practice`, then confirm with `ls`). Otherwise keep it for Lab 3.
 - **Cost note:** USD 0.
 
 ### Lab 3 — SSH to GitHub and a pull request against your own repo
@@ -202,7 +208,7 @@ git status --porcelain | wc -l     # expect: 0
 - **Region:** none.
 - **Task:** (1) make an SSH key for GitHub, (2) give GitHub the public half, (3) push your repo, (4) open and merge a pull request, reviewing your own change.
 
-**1. Make a key** (separate from your 0.1 key; deleted at the end). For a throwaway practice key we skip the passphrase; for real work use one and an `ssh-agent`.
+**1. Make a key** (separate from your 0.1 key; deleted at the end). For a throwaway practice key we skip the **passphrase** (a password that protects the key file). For real work, use one, and let `ssh-agent` remember it so you type it once per session.
 
 ```bash
 ssh-keygen -t ed25519 -C "p0-git" -N "" -f ~/.ssh/p0_github_ed25519
@@ -219,7 +225,7 @@ ssh -i ~/.ssh/p0_github_ed25519 -o IdentitiesOnly=yes -T git@github.com
 # (the command exits with code 1 even when it works; only the message matters)
 ```
 
-**4. Create the empty GitHub repo** (UI as of 2026-11-18): **+** (top right) → **New repository**. Name: `p0-git-practice`. Choose **Private**. Leave *Add a README*, *.gitignore* and *license* all **off** (empty). **Create repository**. Then tell your local repo to use your key, and push:
+**4. Create the empty GitHub repo** (UI as of 2026-11-18): **+** (top right) → **New repository**. Name: `p0-git-practice`. Choose **Private**. Leave *Add a README*, *.gitignore* and *license* all **off** (empty). **Create repository**. Then tell your local repo to use your practice key, and only that key, for this repo (`core.sshCommand` is the SSH command Git runs; `IdentitiesOnly=yes` stops SSH trying your other keys), and push:
 
 ```bash
 cd ~/p0-git-practice
@@ -242,6 +248,8 @@ On GitHub (UI as of 2026-11-18; wording may differ slightly): open your repo; a 
 ```bash
 git switch main
 git pull
+git branch -d feature/readme-tweak      # the local copy of the merged branch
+git fetch --prune                       # forget the branch GitHub deleted
 git log --oneline --graph | head -5
 ```
 
@@ -254,9 +262,10 @@ git remote get-url origin                   # expect: git@github.com:<you>/p0-gi
 git log --merges --oneline | head -3        # expect: a line "Merge pull request #1 from <you>/feature/readme-tweak"
 [ "$(git rev-parse main)" = "$(git ls-remote origin refs/heads/main | cut -f1)" ] && echo "main matches GitHub" || echo "MISMATCH"
 # expect: main matches GitHub
+git branch --list feature/readme-tweak | wc -l   # expect: 0
 ```
 
-- **Teardown command:** removed in section 9 (key, repo, GitHub-side key and repo).
+- **Teardown command:** only if you stop here: run all of section 9 (GitHub key and repo first, then the local folder and key). Otherwise keep everything for Labs 4–5.
 - **Cost note:** USD 0.
 
 ### Lab 4 — `.gitignore`, correctly
@@ -271,7 +280,7 @@ git status --short                          # .env shows up as untracked: danger
 printf '.env\n' > .gitignore
 git status --short                          # now only .gitignore shows
 git check-ignore -v .env                    # which rule is hiding it
-git add .env                                # Git refuses and says why
+git add .env                                # Git refuses and says why (exit code 1; that error is the expected result)
 git add .gitignore && git commit -m "Ignore .env"
 git ls-files                                # .env is NOT in the list
 git push
@@ -289,7 +298,7 @@ git ls-files | grep -cx '\.env'             # expect: 0
 git status --porcelain | wc -l              # expect: 0
 ```
 
-- **Teardown command:** none yet.
+- **Teardown command:** only if you stop here: run all of section 9. Otherwise keep everything for Lab 5.
 - **Cost note:** USD 0.
 
 ### Lab 5 — Undo mistakes, and say which tool and why
@@ -310,7 +319,7 @@ echo "first" > notes.txt
 git add notes.txt && git commit -m "Add notes"
 git reset --soft HEAD~1
 git status --short                          # A  notes.txt  (the work is still staged)
-git reset --hard HEAD                       # now it is gone for good
+git reset --hard HEAD                       # after --soft the change is only staged; --hard HEAD throws away staged and unstaged changes: gone for good
 ls notes.txt                                # No such file or directory
 
 # (c) A bad commit that is already pushed: revert it.
@@ -336,7 +345,7 @@ git status --porcelain | wc -l      # expect: 0
 [ "$(git rev-parse main)" = "$(git ls-remote origin refs/heads/main | cut -f1)" ] && echo "in sync with GitHub"
 ```
 
-- **Teardown command:** none yet.
+- **Teardown command:** section 9 (GitHub key and repo first, then the local folder and key).
 - **Cost note:** USD 0.
 
 ## 7. Debugging lab
@@ -362,12 +371,12 @@ The script builds two folders: `work` (your clone) and `remote.git` (a local sta
 
 ```bash
 bash ~/aws-devops-course/phases/phase-0/03-git-github/labs/debug-leaked-env/check.sh
-# expect: seven PASS lines and "7 passed, 0 failed"
+# expect: eight PASS lines and "8 passed, 0 failed"
 ```
 
-- **Teardown:** `rm -rf ~/p0-git-debug` (also in section 9).
+- **Teardown:** `rm -rf ~/p0-git-debug` (also in section 9). Confirm: `ls ~/p0-git-debug 2>&1` prints `No such file or directory`.
 
-The diagnosis path and a model answer are in `solutions/debugging-lab.md`. **Module 0.4 Lab 7 does the actual history rewrite** with the tool you name here.
+The diagnosis path and a model answer are in `solutions/debugging-lab.md`. This lab stops at the plan on purpose: rewriting history is destructive, so you practise finding and reasoning about the leak first.
 
 ## 8. Self-check
 
@@ -383,27 +392,37 @@ Answers: `solutions/self-check.md`.
 
 ## 9. Teardown
 
-```bash
-# 1. Local folders
-rm -rf ~/p0-git-practice ~/p0-git-debug
+Order matters: remove the key from GitHub **before** deleting your local copy, so you can still prove GitHub no longer accepts it.
 
-# 2. The practice SSH key
-rm -f ~/.ssh/p0_github_ed25519 ~/.ssh/p0_github_ed25519.pub
+**1. On GitHub** (UI as of 2026-11-18):
+
+1. **Remove the key:** profile picture → **Settings** → **SSH and GPG keys** → next to `p0-git` click **Delete** → confirm.
+2. **Delete the repository:** open `p0-git-practice` → **Settings** → scroll to **Danger Zone** → **Delete this repository** → follow the prompts. (It is free to keep. If you keep it on purpose, note that under "Kept on purpose" below.)
+
+**2. Prove GitHub no longer accepts the key** (before you delete it locally):
+
+```bash
+ssh -i ~/.ssh/p0_github_ed25519 -o IdentitiesOnly=yes -T git@github.com
+# expect: git@github.com: Permission denied (publickey).
 ```
 
-**On GitHub** (UI as of 2026-11-18):
+If it still says `Hi <you>!`, the key is still on your account: go back to step 1.
 
-1. **Remove the key (required):** profile picture → **Settings** → **SSH and GPG keys** → next to `p0-git` click **Delete** → confirm.
-2. **Delete the repository (optional, free either way):** open `p0-git-practice` → **Settings** → scroll to **Danger Zone** → **Delete this repository** → follow the prompts.
+**3. Local folders and the practice key:**
+
+```bash
+rm -rf ~/p0-git-practice ~/p0-git-debug
+rm -f ~/.ssh/p0_github_ed25519 ~/.ssh/p0_github_ed25519.pub
+```
 
 **Confirm nothing is left:**
 
 ```bash
-ls ~/p0-git-practice ~/p0-git-debug 2>&1       # expect: "No such file or directory" twice
-ls ~/.ssh/p0_github_ed25519* 2>&1              # expect: No such file or directory
+ls ~/p0-git-practice ~/p0-git-debug 2>&1                          # expect: "No such file or directory" twice
+ls ~/.ssh/p0_github_ed25519 ~/.ssh/p0_github_ed25519.pub 2>&1     # expect: "No such file or directory" twice
 ```
 
-On GitHub, the SSH keys page should no longer list `p0-git`.
+On GitHub, the SSH keys page should no longer list `p0-git`, and `https://github.com/<you>/p0-git-practice` should show a 404 page.
 
 Kept on purpose: `git`, your global `user.name`, `user.email` and `init.defaultBranch`, the `github.com` line in `~/.ssh/known_hosts`, and the `~/aws-devops-course` clone.
 
@@ -412,5 +431,5 @@ Kept on purpose: `git`, your global `user.name`, `user.email` and `init.defaultB
 - **Date:** NOT YET VERIFIED BY A HUMAN. Drafted 2026-11-18. (`lastVerified: null`; only a human who runs every command may set it.)
 - **Verified by:** —
 - **Region:** none (no AWS resources).
-- **Versions:** git 2.43.0 · OpenSSH as installed by 0.1.
+- **Versions:** git 2.43.0 · OpenSSH 9.6p1.
 - **Notes (author dry-run, not a verification):** on Ubuntu 24.04.5 with git 2.43.0, Labs 1, 2, 4 and 5 and the whole debugging lab (`break.sh`, the history searches, the fresh clone, and `check.sh` with both a failing and a passing answer) were run end to end, with a local bare repository standing in for GitHub; every output matches what the text says. GitHub's Ed25519 fingerprint was checked against GitHub's published page on 2026-11-18. **Not run:** everything that needs a real GitHub account (Lab 3's key upload, `ssh -T`, push, and the pull request, and the Teardown clicks), and macOS. GitHub's menu wording ("UI as of 2026-11-18") was written from GitHub's documentation, not clicked through.

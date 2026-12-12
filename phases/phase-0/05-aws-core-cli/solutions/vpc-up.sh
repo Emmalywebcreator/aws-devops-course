@@ -16,6 +16,15 @@ PUBLIC_ONLY=0
 [ "${1:-}" = "--public-only" ] && PUBLIC_ONLY=1
 
 log() { echo "vpc-up: $*" >&2; }
+die() { log "ERROR: $*"; exit 1; }
+
+# Subnets are carved from the VPC block: VPC_CIDR must be a /16, and the subnets are
+# <first two numbers>.1.0/24, .2.0/24 (public) and .11.0/24 (private).
+case "$CIDR" in */16) ;; *) die "VPC_CIDR must be a /16 (got $CIDR)";; esac
+BASE="${CIDR%.*.*}"            # 10.0.0.0/16 -> 10.0
+
+# NOTE: `set -e` does not apply inside $(…). Functions called as X="$(f)" therefore end each
+# aws call with `|| exit 1` (that exits the $(…) subshell with an error, which stops the script).
 
 # Tag string used on every create call. The VPC is named "$NAME"; other resources "$NAME-<part>".
 tags() { # tags <resource-type> [part]
@@ -33,15 +42,23 @@ if [ -z "$VPC_ID" ]; then
   log "creating VPC $NAME ($CIDR)"
   VPC_ID="$(aws ec2 create-vpc --cidr-block "$CIDR" \
     --tag-specifications "$(tags vpc)" --query 'Vpc.VpcId' --output text)"
-  aws ec2 modify-vpc-attribute --vpc-id "$VPC_ID" --enable-dns-hostnames '{"Value":true}'
 else
   log "VPC $NAME already exists: $VPC_ID"
 fi
+[ -n "$VPC_ID" ] || die "no VPC ID"
+# every run (safe to repeat), so an interrupted first run can't leave DNS hostnames off
+aws ec2 modify-vpc-attribute --vpc-id "$VPC_ID" --enable-dns-hostnames '{"Value":true}'
 
 # --- 2. Internet gateway -----------------------------------------------------
+# ours = attached to THIS VPC; otherwise an unattached one with our tags (left by an interrupted run)
 IGW_ID="$(aws ec2 describe-internet-gateways \
-  --filters "Name=tag:Name,Values=$NAME-igw" "Name=tag:course,Values=aws-devops-platform" \
+  --filters "Name=attachment.vpc-id,Values=$VPC_ID" "Name=tag:Name,Values=$NAME-igw" \
   --query 'InternetGateways[0].InternetGatewayId' --output text | first_or_empty)"
+if [ -z "$IGW_ID" ]; then
+  IGW_ID="$(aws ec2 describe-internet-gateways \
+    --filters "Name=tag:Name,Values=$NAME-igw" "Name=tag:course,Values=aws-devops-platform" \
+    --query 'InternetGateways[?length(Attachments)==`0`] | [0].InternetGatewayId' --output text | first_or_empty)"
+fi
 if [ -z "$IGW_ID" ]; then
   log "creating internet gateway"
   IGW_ID="$(aws ec2 create-internet-gateway \
@@ -59,27 +76,33 @@ fi
 read -r AZ_A AZ_B < <(aws ec2 describe-availability-zones \
   --filters Name=state,Values=available Name=zone-type,Values=availability-zone \
   --query 'sort_by(AvailabilityZones,&ZoneName)[0:2].ZoneName' --output text)
+[ -n "${AZ_B:-}" ] || die "could not find two availability zones in $REGION"
 
 # ensure_subnet <part> <cidr> <az> <public:yes|no>  -> prints the subnet ID
 ensure_subnet() {
   local part="$1" cidr="$2" az="$3" public="$4" id
   id="$(aws ec2 describe-subnets \
     --filters "Name=vpc-id,Values=$VPC_ID" "Name=tag:Name,Values=$NAME-$part" \
-    --query 'Subnets[0].SubnetId' --output text | first_or_empty)"
+    --query 'Subnets[0].SubnetId' --output text | first_or_empty)" || exit 1
   if [ -z "$id" ]; then
     log "creating subnet $NAME-$part ($cidr, $az)"
     id="$(aws ec2 create-subnet --vpc-id "$VPC_ID" --cidr-block "$cidr" --availability-zone "$az" \
-      --tag-specifications "$(tags subnet "$part")" --query 'Subnet.SubnetId' --output text)"
+      --tag-specifications "$(tags subnet "$part")" --query 'Subnet.SubnetId' --output text)" || exit 1
   fi
+  [ -n "$id" ] || exit 1
   if [ "$public" = yes ]; then
-    aws ec2 modify-subnet-attribute --subnet-id "$id" --map-public-ip-on-launch
+    aws ec2 modify-subnet-attribute --subnet-id "$id" --map-public-ip-on-launch || exit 1
   fi
   echo "$id"
 }
-PUB_A="$(ensure_subnet public-a 10.0.1.0/24 "$AZ_A" yes)"
-PUB_B="$(ensure_subnet public-b 10.0.2.0/24 "$AZ_B" yes)"
+PUB_A="$(ensure_subnet public-a "$BASE.1.0/24" "$AZ_A" yes)"
+PUB_B="$(ensure_subnet public-b "$BASE.2.0/24" "$AZ_B" yes)"
+[ -n "$PUB_A" ] && [ -n "$PUB_B" ] || die "public subnet missing"
 PRIV_A=""
-[ "$PUBLIC_ONLY" = 0 ] && PRIV_A="$(ensure_subnet private-a 10.0.11.0/24 "$AZ_A" no)"
+if [ "$PUBLIC_ONLY" = 0 ]; then
+  PRIV_A="$(ensure_subnet private-a "$BASE.11.0/24" "$AZ_A" no)"
+  [ -n "$PRIV_A" ] || die "private subnet missing"
+fi
 
 # --- 4. Route tables -------------------------------------------------------------
 # ensure_rtb <part> -> prints the route table ID
@@ -87,12 +110,13 @@ ensure_rtb() {
   local part="$1" id
   id="$(aws ec2 describe-route-tables \
     --filters "Name=vpc-id,Values=$VPC_ID" "Name=tag:Name,Values=$NAME-$part" \
-    --query 'RouteTables[0].RouteTableId' --output text | first_or_empty)"
+    --query 'RouteTables[0].RouteTableId' --output text | first_or_empty)" || exit 1
   if [ -z "$id" ]; then
     log "creating route table $NAME-$part"
     id="$(aws ec2 create-route-table --vpc-id "$VPC_ID" \
-      --tag-specifications "$(tags route-table "$part")" --query 'RouteTable.RouteTableId' --output text)"
+      --tag-specifications "$(tags route-table "$part")" --query 'RouteTable.RouteTableId' --output text)" || exit 1
   fi
+  [ -n "$id" ] || exit 1
   echo "$id"
 }
 # associate <rtb> <subnet>: skip if that subnet is already associated with that table
@@ -104,6 +128,7 @@ associate() {
 }
 
 PUB_RTB="$(ensure_rtb public-rtb)"
+[ -n "$PUB_RTB" ] || die "public route table missing"
 HAS_DEFAULT="$(aws ec2 describe-route-tables --route-table-ids "$PUB_RTB" \
   --query "RouteTables[0].Routes[?DestinationCidrBlock=='0.0.0.0/0'].GatewayId" --output text | first_or_empty)"
 if [ -z "$HAS_DEFAULT" ]; then
@@ -116,6 +141,7 @@ associate "$PUB_RTB" "$PUB_B"
 PRIV_RTB=""
 if [ "$PUBLIC_ONLY" = 0 ]; then
   PRIV_RTB="$(ensure_rtb private-rtb)"      # deliberately NO default route (Lab 5 adds one, then removes it)
+  [ -n "$PRIV_RTB" ] || die "private route table missing"
   associate "$PRIV_RTB" "$PRIV_A"
 fi
 

@@ -3,16 +3,15 @@ phase: "phase-0"
 moduleId: "0.4"
 title: "Python for ops"
 goal: "Automate a small, boring task and log it properly."
-timeEstimate: "8-10h"
+timeEstimate: "10-11h"
 costEstimate: "<$0.01"
-costAssumptions: "us-east-1, author's prices 2026-11-18 (not yet checked); the S3 ListBuckets calls in Lab 6 are a handful of requests (fractions of a cent); IAM has no charge; if you skip teardown ≈ $0/day, but a leftover IAM access key is a security risk, so teardown is graded"
+costAssumptions: "us-east-1, S3 LIST requests USD 0.005 per 1,000 (pricing date 2026-12-12); under 20 ListBuckets calls in Lab 6 ≈ USD 0.0001; IAM has no charge; if you skip teardown ≈ $0/day, but a leftover IAM access key is a security risk, so teardown is graded"
 lastVerified: null
-prerequisites: ["0.0", "0.1", "0.3"]
+prerequisites: ["0.0", "0.1", "0.2", "0.3"]
 hasDebuggingLab: true
 hasTeardown: true
 toolsPinned:
-  "python3": "3.12.3-0ubuntu2.1"
-  "python3-venv": "3.12.3-0ubuntu2.1"
+  "python3": "3.12.3"
   "requests": "2.34.2"
   "boto3": "1.44.4"
   "git-filter-repo": "2.47.0"
@@ -28,14 +27,15 @@ Automate a small, boring task and log it properly.
 
 ## 2. Prerequisites
 
-- **Modules:** [0.0 Account safety & billing guardrails](../00-account-safety/module.md) (your AWS account, the admin user and `aws login`), [0.1 Linux & the shell](../01-linux-shell/module.md) (shell, environment variables, paths) and [0.3 Git & GitHub workflows](../03-git-github/module.md) (Lab 7 rewrites Git history).
-- **Tools installed:** AWS CLI v2 and the `p0-admin` profile (from 0.0), `git` (from 0.3) and Python **3.12** (check: `python3 --version` prints `Python 3.12.x`). Ubuntu 24.04 and WSL ship 3.12. On macOS, if yours isn't 3.12, install it from https://www.python.org/downloads/ and use `python3.12` wherever this module says `python3`.
+- **Modules:** [0.0 Account safety & billing guardrails](../00-account-safety/module.md) (your AWS account, the admin user and `aws login`), [0.1 Linux & the shell](../01-linux-shell/module.md) (shell, environment variables, paths), [0.2 Networking fundamentals](../02-networking/module.md) (HTTP, status codes, `curl`) and [0.3 Git & GitHub workflows](../03-git-github/module.md) (Lab 7 rewrites Git history).
+- **You need:** basic Python: variables, `if`, `for`, lists, dictionaries and functions. If that's new, work through chapters 3–5 of the official tutorial first (about 4 h, not counted below): https://docs.python.org/3.12/tutorial/
+- **Tools installed:** AWS CLI v2 and the `p0-admin` profile (from 0.0), `git` (from 0.3) and Python **3.12** (check: `python3 --version` prints `Python 3.12.x`). Ubuntu 24.04 and WSL ship 3.12. On macOS, if yours isn't 3.12, install Python 3.12.3 from https://www.python.org/downloads/ and use `python3.12` wherever this module says `python3`.
 - **Access:** your AWS account, signed in with `export AWS_PROFILE=p0-admin` and `aws login --profile p0-admin` (from 0.0). Labs 1–5 and 7 use no AWS at all.
 - Update the course clone for the lab files: `git -C ~/aws-devops-course pull`.
 
 ## 3. Time estimate
 
-**8–10 hours.**
+**10–11 hours** (the rows below add up to 10–10.5 h).
 
 | Lab | Time |
 |---|---|
@@ -55,10 +55,10 @@ Automate a small, boring task and log it properly.
 | Resource | Billed while idle? | Unit price (assumption) | Expected use | Cost |
 |---|---|---|---|---|
 | Python, `pip` packages, Git | no | free | all labs | USD 0 |
-| S3 `ListBuckets` requests | no (per request) | fractions of a cent per 1,000 requests; not yet checked against https://aws.amazon.com/s3/pricing/ | under 20 requests | < USD 0.01 |
+| S3 `ListBuckets` requests | no (per request) | USD 0.005 per 1,000 LIST requests (S3 Standard, https://aws.amazon.com/s3/pricing/) | under 20 requests: 20 × 0.000005 | ≈ USD 0.0001 |
 | IAM user `p0-readonly` + its access key | no | no charge for IAM | Lab 6 | USD 0 |
 
-- **Pricing assumptions:** `us-east-1`; no free tier assumed; prices are the author's figures as of 2026-11-18 and not yet checked against the pricing page above.
+- **Pricing assumptions:** `us-east-1`; no free tier assumed; pricing date 2026-12-12 (S3 request price from the pricing page above).
 - **Total if you follow the teardown steps:** under USD 0.01.
 - **If you skip teardown: USD 0/day, but it is not safe.** A leftover access key sits in a file on your computer and is valid until you delete it. The teardown step that removes it is **graded**.
 
@@ -98,7 +98,10 @@ Automate a small, boring task and log it properly.
 ### Exceptions: failing on purpose, and clearly
 
 - **Problem it solves:** real systems fail: servers answer 500, files are missing, networks time out. A script that crashes with a 40-line traceback on the first problem is hard to run unattended; one that ignores errors silently is worse.
-- **How it works:** `try:` runs code; `except SomeError:` handles one *specific* kind of failure. Catch the specific errors you can do something about, log them **with context** (which URL? which file?), and make the program's **exit code** tell the truth: `0` means success, anything else means failure, and schedulers and CI systems read exactly that. Reading a **traceback**: start at the *bottom* (the error type and message), then walk up to the last line that belongs to *your* file.
+- **How it works:**
+  - `try:` runs code; `except SomeError:` handles one *specific* kind of failure. Catch the specific errors you can do something about, and log them **with context** (which URL? which file?).
+  - Make the program's **exit code** tell the truth: `0` means success, anything else means failure. Schedulers and automated build tools read exactly that number.
+  - Reading a **traceback** (Python's error report): start at the *bottom* (the error type and message), then walk up to the last line that belongs to *your* file.
 - **The command that shows it:** `echo $?` right after a command prints its exit code.
 - **Applied in:** Lab 4.
 - **Source:** https://docs.python.org/3/tutorial/errors.html
@@ -114,7 +117,7 @@ Automate a small, boring task and log it properly.
 ### Credentials never go in code
 
 - **Problem it solves:** anything in a script ends up in Git (0.3) and in chat messages, screenshots and backups. A key in code is a leaked key.
-- **How it works:** the AWS SDK (`boto3`) looks for credentials itself, in a fixed order: environment variables, then a named profile in `~/.aws/credentials`, then (on AWS) a role attached to the machine. Your code never mentions a key; it just creates a client. That makes the same script work on your laptop and, later, on a server with a role.
+- **How it works:** the AWS SDK (`boto3`) looks for credentials itself, in a fixed order. Among others, it checks environment variables, then named profiles in `~/.aws/credentials` and `~/.aws/config` (including the `aws login` profile from 0.0), then, on an AWS machine, short-lived credentials that AWS gives the machine itself. Your code never mentions a key; it just creates a client. That makes the same script work unchanged on your laptop and on a server.
 - **The command that shows it:** `aws configure list --profile <name>` shows where a profile's credentials come from, and `aws sts get-caller-identity --profile <name>` shows who you are acting as.
 - **Applied in:** Lab 6.
 - **Source:** https://boto3.amazonaws.com/v1/documentation/api/latest/guide/credentials.html
@@ -125,7 +128,7 @@ Automate a small, boring task and log it properly.
 >
 > **Where to type commands:** your Linux shell from 0.1. Lines starting with `#` are comments. Work in your home folder (on WSL, never under `/mnt/c/...`).
 >
-> **Editing files:** use any editor. In the terminal, `nano <file>` works (save with Ctrl+O, Enter; quit with Ctrl+X). The finished version of every script is also in the course folder `phases/phase-0/04-python-ops/solutions/`, so you can compare, but type them yourself first.
+> **Editing files:** use any editor. In the terminal, `nano <file>` works (save with Ctrl+O, Enter; quit with Ctrl+X). The finished version of every script is also in the course folder `phases/phase-0/04-python-ops/solutions/`, with the same file names (`lab1_cli.py` … `lab6_s3_report.py`), so you can compare, but type them yourself first.
 
 ### Lab 1 — A small CLI
 
@@ -134,7 +137,8 @@ Automate a small, boring task and log it properly.
 
 ```bash
 # Ubuntu / WSL only: Python's venv module is a separate package
-sudo apt-get install -y python3-venv=3.12.3-0ubuntu2.1
+sudo apt-get update
+sudo apt-get install -y python3-venv     # not version-pinned on purpose: see section 10
 
 mkdir -p ~/p0-python-lab
 cp -r ~/aws-devops-course/phases/phase-0/04-python-ops/labs/. ~/p0-python-lab/
@@ -143,7 +147,7 @@ ls                                   # inventory.csv  policy.json  requirements.
 
 python3 -m venv .venv
 source .venv/bin/activate            # your prompt now starts with (.venv)
-python -m pip install -r requirements.txt
+python -m pip install -r requirements.txt   # every package pinned, including the ones boto3 and requests pull in
 which python && pip list | grep -iE "^(requests|boto3) "
 ```
 
@@ -169,7 +173,7 @@ def main():
 
     servers = read_inventory(args.inventory)
     if args.env:
-        servers = [s for s in servers if s["env"] == args.env]
+        servers = [s for s in servers if s["env"] == args.env]   # keep only rows whose env matches
 
     for s in servers:
         print(f'{s["name"]}\t{s["env"]}\t{s["port"]}')
@@ -210,6 +214,8 @@ python lab1_cli.py inventory.csv --env staging | tail -1    # expect: 1 server(s
 cd ~/p0-python-lab && source .venv/bin/activate
 python stub_api.py                   # stub API on http://127.0.0.1:8000   (Ctrl+C to stop)
 ```
+
+The stub prints nothing per request. When your script gives up on `/slow`, the stub quietly ignores the closed connection, so terminal 2 stays silent.
 
 Back in terminal 1, check it with `curl` first (the tool you know from 0.2):
 
@@ -331,7 +337,7 @@ cat ops_check.log
 python lab3_check.py urls.txt --timeout 2 --verbose 2>&1 | grep DEBUG
 ```
 
-- **Expected result:** each message has a timestamp and a level: `INFO  http://127.0.0.1:8000/health -> 200`, then `WARNING http://127.0.0.1:8000/flaky -> 500`. The `/slow` URL still crashes the script (not handled yet), but everything logged before the crash is in `ops_check.log`. The `--verbose` run adds `DEBUG GET …` lines.
+- **Expected result:** each message has a timestamp and a level: `INFO    http://127.0.0.1:8000/health -> 200` (the level name is padded to 7 characters), then `WARNING http://127.0.0.1:8000/flaky -> 500`. The `/slow` URL still crashes the script (not handled yet), but everything logged before the crash is in `ops_check.log`. The `--verbose` run adds `DEBUG GET …` lines.
 - **Verification command:**
 
 ```bash
@@ -411,7 +417,7 @@ def main():
         return 2
 
     log.info("checking %d URL(s) from %s", len(urls), args.urls_file)
-    failures = sum(1 for url in urls if not check(url, args.timeout))
+    failures = sum(1 for url in urls if not check(url, args.timeout))   # count the URLs that failed
     log.info("done: %d ok, %d failed", len(urls) - failures, failures)
     return 1 if failures else 0
 
@@ -470,22 +476,21 @@ And in `main()`, add this line just before the `log.info("checking …")` line:
     log.info("running on: %s", run_command(["uname", "-sr"]))
 ```
 
-Then try both the working and the failing paths of the helper:
+Then try both the working and the failing paths of the helper. The `python - <<'PY'` line runs everything up to the closing `PY` as a short Python script, without saving a file:
 
 ```bash
 python lab5_check.py ok.txt; echo "exit code: $?"
 python - <<'PY'
 import logging, sys
 from lab5_check import run_command, log
-logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
-log.addHandler(logging.StreamHandler(sys.stdout)); log.setLevel(logging.INFO)
+logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s", stream=sys.stdout)
 print("works   ->", run_command(["uname", "-s"]))
 print("fails   ->", run_command(["ls", "/definitely-missing"]))
 print("missing ->", run_command(["no-such-command"]))
 PY
 ```
 
-- **Expected result:** the first run logs `running on: Linux <kernel version>` (or `Darwin …` on a Mac) and exits 0. The helper prints `works -> Linux`, then logs `ERROR command ['ls', '/definitely-missing'] failed with exit code 2: ls: cannot access …` and `fails -> None`, then `ERROR command not found: no-such-command` and `missing -> None`.
+- **Expected result:** the first run logs `running on: Linux <kernel version>` (or `Darwin …` on a Mac) and exits 0. The helper prints `works -> Linux`, then logs `ERROR command ['ls', '/definitely-missing'] failed with exit code 2: ls: cannot access …` (on macOS the exit code is 1) and `fails -> None`, then `ERROR command not found: no-such-command` and `missing -> None`.
 - **Verification command:**
 
 ```bash
@@ -499,11 +504,11 @@ python lab5_check.py ok.txt >/dev/null 2>&1; echo $?            # expect: 0
 ### Lab 6 — List S3 buckets read-only, and log the result
 
 - **Region:** `us-east-1`.
-- **Task:** write a script that uses the AWS SDK, using an identity that can do **only** one thing: list bucket names. Then delete that identity.
+- **Task:** write a script that uses the AWS SDK, using an identity that can do **only** one thing: list bucket names. Then delete that identity. (**S3** is AWS's file storage service; a **bucket** is a named container for files. You don't need any buckets for this lab: a count of 0 is a correct answer.)
 
-> **Why a key here, when 0.0 avoided keys?** Module 0.0 avoids long-lived access keys. This lab uses one **on purpose**: it is read-only, limited to listing bucket names, and **deleted before you finish the lab**. You'll see how the SDK finds credentials without them ever appearing in code. In later modules, roles replace keys entirely.
-
-<!-- TODO(verify) / TODO(revisit): if boto3 1.44.4 (or the version pinned at the time) is confirmed in its official docs to support the `aws login` credential provider, replace the access key with an `aws login` profile. Do not write a lab against that capability until it is verified. -->
+> **Why a key here, when 0.0 avoided keys?** Module 0.0 avoids long-lived access keys. This lab uses one **on purpose**: it is read-only, limited to listing bucket names, and **deleted before you finish the lab**. You'll see how the SDK finds credentials without them ever appearing in code. Credentials that AWS hands out for a short time (as `aws login` does) are the better long-term pattern; a key is used here only because it can be limited to one action.
+>
+> *Why not your `aws login` profile?* boto3 can use `aws login` credentials only with an extra component (CRT) installed, and that profile acts as your **admin**, not as a read-only identity. See https://docs.aws.amazon.com/sdkref/latest/guide/feature-login-credentials.html
 
 **1. Create the identity.** Sign in as your admin (`export AWS_PROFILE=p0-admin`; `aws login --profile p0-admin` if your session has expired), then:
 
@@ -518,7 +523,7 @@ aws iam put-user-policy --user-name p0-readonly \
   --policy-name p0-list-buckets --policy-document file://policy.json
 ```
 
-**2. Create a key and store it as a named profile**, without ever printing it:
+**2. Create a key and store it as a named profile**, without ever printing it. `--query` picks just two fields out of AWS's answer, and `read` stores them in two shell variables instead of showing them on screen:
 
 ```bash
 read -r KEY_ID SECRET < <(aws iam create-access-key --user-name p0-readonly \
@@ -601,10 +606,12 @@ done
 aws iam delete-user-policy --user-name p0-readonly --policy-name p0-list-buckets
 aws iam delete-user --user-name p0-readonly
 
-# remove the profile's lines from the two files the CLI wrote (Linux / WSL)
-sed -i '/^\[p0-readonly\]$/,/^\[/{/^\[p0-readonly\]$/d;/^\[/!d}'             ~/.aws/credentials
-sed -i '/^\[profile p0-readonly\]$/,/^\[/{/^\[profile p0-readonly\]$/d;/^\[/!d}' ~/.aws/config
+# remove the profile's lines from the two files the CLI wrote (Linux / WSL).
+# Each line deletes the [p0-readonly] section (its header and its lines) and nothing else.
+sed -i '/^\[p0-readonly\]$/,/^\[/{/^\[p0-readonly\]$/d;/^\[/!d;}'             ~/.aws/credentials
+sed -i '/^\[profile p0-readonly\]$/,/^\[/{/^\[profile p0-readonly\]$/d;/^\[/!d;}' ~/.aws/config
 # macOS: use  sed -i ''  instead of  sed -i
+# TODO(verify): the macOS (BSD sed) form has not been run yet
 ```
 
   **Graded check:**
@@ -653,7 +660,7 @@ git -C ~/p0-verify rev-list --count --all                           # 4
 git -C ~/p0-git-debug/work log --all --oneline -- .env | wc -l      # 2   <- the OLD clone still has it
 ```
 
-- **Expected result:** the `.env` history is empty in the rewritten repo and in the fresh clone; the repository now has **4** commits (the two that only added and removed `.env` disappeared); and your **old** clone `~/p0-git-debug/work` still contains the secret. That last line is the reason everyone must **re-clone** after a rewrite, and the reason revoking the key comes first.
+- **Expected result:** the `.env` history is empty in the rewritten repo and in the fresh clone; the repository now has **4** commits (the two that only added and removed `.env` disappeared); and your **old** clone `~/p0-git-debug/work` still contains the secret. That last line is the reason everyone must **re-clone** after a rewrite, and the reason revoking the key comes first. The same is true on a real host: on GitHub, the old commits stay reachable by their commit ID (SHA) until GitHub Support removes them, so a rewrite alone never makes a leaked key safe (https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository).
 - **Verification command:**
 
 ```bash
@@ -661,7 +668,7 @@ git -C ~/p0-verify log --all --oneline -- .env | wc -l             # expect: 0
 git -C ~/p0-verify rev-list --count --all                          # expect: 4
 ```
 
-- **Teardown command:** `rm -rf ~/p0-filter ~/p0-verify ~/p0-git-debug` (also in section 9).
+- **Teardown command:** `rm -rf ~/p0-filter ~/p0-verify ~/p0-git-debug` (also in section 9). Confirm: `ls ~/p0-filter ~/p0-verify ~/p0-git-debug 2>&1 | grep -c "No such file"` prints `3`.
 - **Cost note:** USD 0.
 
 ## 7. Debugging lab
@@ -740,9 +747,10 @@ done
 aws iam delete-user-policy --user-name p0-readonly --policy-name p0-list-buckets 2>/dev/null
 aws iam delete-user --user-name p0-readonly 2>/dev/null
 
-# 2. The CLI profile (Linux / WSL; on macOS use  sed -i ''  instead of  sed -i)
-sed -i '/^\[p0-readonly\]$/,/^\[/{/^\[p0-readonly\]$/d;/^\[/!d}'             ~/.aws/credentials
-sed -i '/^\[profile p0-readonly\]$/,/^\[/{/^\[profile p0-readonly\]$/d;/^\[/!d}' ~/.aws/config
+# 2. The CLI profile (Linux / WSL; on macOS use  sed -i ''  instead of  sed -i; TODO(verify) on macOS)
+#    Each line deletes the [p0-readonly] section (header + its lines) and nothing else.
+sed -i '/^\[p0-readonly\]$/,/^\[/{/^\[p0-readonly\]$/d;/^\[/!d;}'             ~/.aws/credentials
+sed -i '/^\[profile p0-readonly\]$/,/^\[/{/^\[profile p0-readonly\]$/d;/^\[/!d;}' ~/.aws/config
 
 # 3. Stop the stub API (Ctrl+C in its terminal), leave the venv, remove all lab folders
 deactivate 2>/dev/null
@@ -765,5 +773,7 @@ Kept on purpose: Python, `python3-venv`, Git, the AWS CLI and your `p0-admin` pr
 - **Date:** NOT YET VERIFIED BY A HUMAN. Drafted 2026-11-18. (`lastVerified: null`; only a human who runs every command may set it.)
 - **Verified by:** —
 - **Region:** `us-east-1` (Lab 6 only).
-- **Versions:** Python 3.12.3 (Ubuntu 24.04 package `3.12.3-0ubuntu2.1`) · `python3-venv` 3.12.3-0ubuntu2.1 · `requests` 2.34.2 · `boto3` 1.44.4 · `git-filter-repo` 2.47.0 · AWS CLI 2.33.14 · git 2.43.0. (Any Python 3.12.x is fine for these scripts.)
+- **Versions:** Python 3.12.3 (Ubuntu 24.04 package `3.12.3-0ubuntu2.1`; macOS: 3.12.3 from python.org) · `requests` 2.34.2 · `boto3` 1.44.4 / `botocore` 1.44.4 (full lock in `labs/requirements.txt`) · `git-filter-repo` 2.47.0 · AWS CLI 2.33.14 · git 2.43.0.
+- **Pin exception:** `python3-venv` is installed from apt **without** a version. Ubuntu's update archive keeps only the newest build, so an exact apt pin stops working as soon as Ubuntu ships a fix. The venv module adds no code to the labs; the Python packages that do are all pinned in `labs/requirements.txt`.
+- **Review pass 2026-12-12 (agent, not a verification):** requirements lock installed in a fresh venv; Labs 1–5 re-run against the stub API. S3 request price taken from the pricing page; nothing run against real AWS.
 - **Notes (author dry-run, not a verification):** on Ubuntu 24.04.5 the pinned packages were installed into a fresh venv (all three versions exist on PyPI); Labs 1–5 were run against the stub API, including the crash on `/slow`, the log file, all four exit codes and the `subprocess` failure paths; Lab 6's script, IAM create/key/teardown commands and profile clean-up `sed` lines were run against a local **mock** of AWS (not real AWS, so IAM *denials*, IAM propagation delay and `UnauthorizedOperation` messages were not observed); Lab 7 and the debugging lab were run end to end, including `git filter-repo` refusing a non-fresh clone and removing `origin`. **Not run:** anything against real AWS, `sudo apt-get install python3-venv`, macOS, and `aws configure list-profiles` (AWS CLI v2 only; the author machine had v1).

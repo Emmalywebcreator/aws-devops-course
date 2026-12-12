@@ -12,9 +12,10 @@ die() { echo "subnet-calc: $*" >&2; exit 2; }
 to_int() { # to_int a.b.c.d -> integer
   local a b c d; IFS=. read -r a b c d <<<"$1"
   for o in "$a" "$b" "$c" "$d"; do
-    [[ "$o" =~ ^[0-9]+$ ]] && [ "$o" -le 255 ] || die "not an IPv4 address: $1"
+    [[ "$o" =~ ^[0-9]+$ ]] && [ "$((10#$o))" -le 255 ] || die "not an IPv4 address: $1"
   done
-  echo $(( (a << 24) + (b << 16) + (c << 8) + d ))
+  # 10# forces base 10, so an octet written as "08" or "010" is read as 8 or 10, not as octal
+  echo $(( (10#$a << 24) + (10#$b << 16) + (10#$c << 8) + 10#$d ))
 }
 to_dotted() { # to_dotted integer -> a.b.c.d
   echo "$(( ($1 >> 24) & 255 )).$(( ($1 >> 16) & 255 )).$(( ($1 >> 8) & 255 )).$(( $1 & 255 ))"
@@ -51,6 +52,8 @@ echo "Block           $(to_dotted "$NET")/$PREFIX"
 echo "First address   $(to_dotted "$NET")"
 echo "Last address    $(to_dotted "$LAST")"
 echo "Addresses       $COUNT"
-if [ "$COUNT" -gt 5 ]; then
+if [ "$PREFIX" -ge 16 ] && [ "$PREFIX" -le 28 ]; then
   echo "Usable in an AWS subnet   $(( COUNT - 5 ))   (AWS reserves 5 addresses in every subnet)"
+else
+  echo "AWS subnet      not allowed (an AWS subnet must be between /16 and /28)"
 fi

@@ -10,6 +10,16 @@ NAME="${VPC_NAME:-p0-vpc}"
 
 log() { echo "vpc-down: $*" >&2; }
 first_or_empty() { head -n1 | grep -v '^None$' || true; }
+# retry <command…>: right after an instance or NAT gateway is deleted, AWS can take a minute to release its
+# network interface, and deletes fail with DependencyViolation. Try up to 6 times, 10 s apart.
+retry() {
+  local i
+  for i in 1 2 3 4 5 6; do
+    "$@" && return 0
+    [ "$i" -lt 6 ] && { log "not yet possible (often DependencyViolation); retrying in 10 s ($i/6)"; sleep 10; }
+  done
+  log "still failing after 6 tries: $*"; return 1
+}
 
 VPC_ID="$(aws ec2 describe-vpcs \
   --filters "Name=tag:Name,Values=$NAME" "Name=tag:course,Values=aws-devops-platform" \
@@ -31,7 +41,7 @@ fi
 # --- 1. Security groups (not the VPC's default group) -------------------------------------
 for sg in $(aws ec2 describe-security-groups --filters "Name=vpc-id,Values=$VPC_ID" \
     --query "SecurityGroups[?GroupName!='default'].GroupId" --output text); do
-  log "deleting security group $sg"; aws ec2 delete-security-group --group-id "$sg"
+  log "deleting security group $sg"; retry aws ec2 delete-security-group --group-id "$sg"
 done
 
 # --- 2. Route tables (not the main one): drop associations, then the table ------------------
@@ -47,14 +57,14 @@ done
 # --- 3. Subnets -------------------------------------------------------------------------------
 for sn in $(aws ec2 describe-subnets --filters "Name=vpc-id,Values=$VPC_ID" \
     --query 'Subnets[].SubnetId' --output text); do
-  log "deleting subnet $sn"; aws ec2 delete-subnet --subnet-id "$sn"
+  log "deleting subnet $sn"; retry aws ec2 delete-subnet --subnet-id "$sn"
 done
 
 # --- 4. Internet gateway: detach, then delete -------------------------------------------------
 for igw in $(aws ec2 describe-internet-gateways --filters "Name=attachment.vpc-id,Values=$VPC_ID" \
     --query 'InternetGateways[].InternetGatewayId' --output text); do
   log "detaching and deleting $igw"
-  aws ec2 detach-internet-gateway --internet-gateway-id "$igw" --vpc-id "$VPC_ID"
+  retry aws ec2 detach-internet-gateway --internet-gateway-id "$igw" --vpc-id "$VPC_ID"
   aws ec2 delete-internet-gateway --internet-gateway-id "$igw"
 done
 # an IGW that vpc-up.sh created but never attached (an interrupted run) is also ours
@@ -66,5 +76,5 @@ done
 
 # --- 5. The VPC -------------------------------------------------------------------------------
 log "deleting VPC $VPC_ID"
-aws ec2 delete-vpc --vpc-id "$VPC_ID"
+retry aws ec2 delete-vpc --vpc-id "$VPC_ID"
 log "done"
