@@ -1,0 +1,15 @@
+# compose.yaml (teammate's version): run orders-api in a container with one command.
+services:
+  api:
+    build: .
+    image: orders-api:debug
+    ports:
+      - "8000:8000"
+    environment:
+      APP_VERSION: compose
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8000/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
