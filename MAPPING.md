@@ -30,7 +30,7 @@ Legend: **→** where it goes · ⤴ moved to Phase 3 (to be logged in PROGRESS.
 | Legacy week | Legacy content (§) | → New home | ⤴ Moved to Phase 3 | ✂ Stripped / changed |
 |---|---|---|---|---|
 | M0 W0–2 | Lessons 0.1–0.7 | Phase 0 (0.0–0.5), already re-specced. Lesson 0.1 WSL → **0.1** (B-2). Lesson 0.6 Docker install → **0.1** (B-3) | — | — |
-| M1 W1 | §1.4 Design + build the FastAPI app locally, pytest | **1.1 The app: build and test locally** | — | ✂ "Month 2/3" mentions. Pin `fastapi`, `uvicorn`, `pytest`, `httpx` to tested versions. |
+| M1 W1 | §1.4 Design + build the FastAPI app locally, pytest | **1.1 The app: build and test locally** | — | ✂ "Month 2/3" mentions. Pin `fastapi`, `uvicorn`, `pytest`, `httpx2` to tested versions (written 2026-12-12: `httpx2` replaces `httpx`, which Starlette 1.x deprecates for `TestClient`). |
 | M1 W2 | §1.5 Dockerfile, Compose, network drill | **1.2 Containers: Dockerfile and Compose** (install is in 0.1 — B-3) | — | ✂ `FAIL_HEALTH`, `SLOW_MS`, `ENABLE_ERROR_ENDPOINT` in `compose.yaml` and the "Month 3" healthcheck comment → introduced in **2.5** instead. `python:3.12-slim` → patch-pinned tag. |
 | M1 W3 | §1.6 ECR + ECS + ALB + IAM by hand | **ECR part → 1.5.** **ECS/ALB by hand → 2.1** | — | Remove the "service keeps running through W4–5" pattern. Every lab tears down the same session. |
 | M1 W4 | §1.7 GitHub Actions + OIDC | **CI (lint/test/build on PR) → 1.3.** **OIDC + push to ECR → 1.5.** **Deploy to ECS → 2.3** | — | `ubuntu-latest` → pinned runner image. Actions stay `@vN`. |

@@ -12,7 +12,9 @@ The learner's GitHub repo **`aws-devops-platform`**, created in Phase 1.1 and ex
 aws-devops-platform/
 ├── app/
 │   ├── main.py               # FastAPI app — see §3
-│   └── requirements.txt      # every dependency pinned with ==
+│   └── requirements.txt      # what the app needs to RUN: every dependency (incl. transitive) pinned with ==
+├── requirements-dev.txt      # -r app/requirements.txt + test tools (pytest, httpx2), pinned (from 1.1)
+├── README.md
 ├── tests/                    # pytest
 ├── Dockerfile                # FROM python:3.12.16-slim (exact), non-root, listens on 8000
 ├── compose.yaml
@@ -54,7 +56,7 @@ Ongoing cost (`us-east-1`, author's figures as of 2026-11-17, not yet checked ag
 | Item | Contract |
 |---|---|
 | Port | `8000` |
-| Python | 3.12.16 (Docker `python:3.12.16-slim`; CI `actions/setup-python` `python-version: "3.12.16"`) |
+| Python | 3.12.16 (Docker `python:3.12.16-slim`; CI `actions/setup-python` `python-version: "3.12.16"`). Local development in 1.1 uses the learner's Python 3.12.3; same minor version, so the same pinned packages install. |
 | Endpoints | `GET /health` → `200 {"status":"ok"}` · `GET /orders` · `POST /orders` · `GET /version` → `{"version": "<APP_VERSION>"}` |
 | Env vars | `APP_VERSION` · `LOG_LEVEL` (default `INFO`) · `FAIL_HEALTH` (`1` → `/health` returns 503) · `SLOW_MS` (adds latency to `/orders`) · `ERROR_RATE` (`0.0`–`1.0`: fraction of `/orders` requests that return 500; default `0`) · `ORDERS_API_KEY` (optional; if set, `POST /orders` requires header `x-api-key`) |
 | Logs | one JSON object per line on stdout with keys `ts`, `level`, `msg`, `request_id`, `method`, `path`, `status`, `latency_ms` |
