@@ -7,7 +7,7 @@ Source of truth for module rules: [CLAUDE.md](CLAUDE.md) · template: [templates
 
 - **Stage:** Sessions A–C approved; Phase 0 modules 0.0–0.6 all written and reviewed (0.1 `020cf2e`; 0.2–0.5 PR #6; 0.6 drafted + reviewed 2026-12-12 on `feat/module-0.6`). Phase 2 exit contract + Phase 3 modules 3.1–3.5 drafted. Nothing run against AWS by a human yet; every `lastVerified` is null.
 - **Legacy content:** `index.html` (Module 0 + Months 1–6) remains published and unchanged.
-- **Exact next step:** reviews of 2.3, then commit + PR `feat/module-2.3`; then session 16 = module 2.4 (Terraform in CI: fmt/validate/plan on PRs + drift; adds the `:pull_request` trust with read-only permissions). Still open: labs replays of 1.4–2.1 and 2.3, the human runs (fix list #25), cost-allocation tags (2.9).
+- **Exact next step:** reviews of 2.4, then commit + PR `feat/module-2.4`; then module 2.5. Still open: labs replays of 1.4–2.1, 2.3, 2.4; the human runs (fix list #25); cost-allocation tags (2.9); HTTPS track placement (deferred from 2.4).
 
 ## Session order (revised 2026-11-17, confirmed)
 
@@ -19,7 +19,7 @@ Source of truth for module rules: [CLAUDE.md](CLAUDE.md) · template: [templates
 | — | **Gate: A, B, C approved** | |
 | 1–6 | Phase 0 modules 0.1 → 0.6 (one session each; labs/cost/qa agents; commit) | 🟦 all written + reviewed; awaiting human run |
 | 7–12 | Phase 1 modules 1.1 → 1.6 (1.4 may run before 1.3; 1.5 needs 1.3 + 1.4) | 🟨 all drafted (2026-12-13): 1.1–1.3 fully reviewed; 1.4–1.6 short qa/voice/cost (labs replays pending) |
-| 13–21 | Phase 2 modules 2.1 → 2.9 (2.4 after 2.2; 2.7 after 2.3) | 🟨 2.1–2.2 written + reviewed (2.2 labs replay done); 2.3 drafting (2026-12-13) |
+| 13–21 | Phase 2 modules 2.1 → 2.9 (2.4 after 2.2; 2.7 after 2.3) | 🟨 2.1–2.3 written + reviewed (PR #16 merged); 2.4 drafting (2026-12-13) |
 | 22 | Contract reconciliation (Phase 2 output vs `phases/phase-2/CONTRACT.md`) | ⬜ |
 | 23 | Phase 3 fix-up (dangling Phase 1/2 references, re-run qa on 3.1–3.5) | ⬜ |
 | 24 | 3.6 Phase 3 capstone | ⬜ |
@@ -75,7 +75,7 @@ DoD columns: **T** full template · **H** every command run by a human · **C** 
 | 2 | 2.1 ECS on Fargate by hand (`phases/phase-2/01-ecs-fargate-by-hand`) | M1 W3 | 🟨 | ✅ | | ✅ | ✅ | ✅ | ✅ | ✅ short qa (2026-12-13); labs replay pending | ✅ |
 | 2 | 2.2 Terraform for real: remote state, modules, network + ECS (`phases/phase-2/02-terraform-for-real`) | M2 W1–W2, W4 | 🟨 | ✅ | | ✅ | ✅ | ✅ | ✅ | ✅ short qa + labs replay (2026-12-13) | ✅ |
 | 2 | 2.3 Continuous deployment + rollback basics (`phases/phase-2/03-continuous-deployment`) | M1 W4 (CD) + W5 | 🟨 | ✅ | | ✅ | ✅ | ✅ | ✅ | ✅ short qa/voice/cost (2026-12-13) | ✅ |
-| 2 | 2.4 Terraform in CI + drift (HTTPS optional) | M2 W3 | ⬜ | | | | | | | | |
+| 2 | 2.4 Terraform in CI + drift detection (`phases/phase-2/04-terraform-in-ci`) | M2 W3 | 🟨 | ✅ | | ✅ | ✅ | ✅ | ✅ | ✅ short qa/voice/cost (2026-12-13) | ✅ |
 | 2 | 2.5 Safe releases I: versioned, immutable artifacts | M3 W1–W2 | ⬜ | | | | | | | | |
 | 2 | 2.6 Safe releases II: ECS-native blue/green, approval, rollback | M3 W3–W4 | ⬜ | | | | | | | | |
 | 2 | 2.7 Observability I: logs, metrics, SLOs | M4 W1–W2 | ⬜ | | | | | | | | |
@@ -190,6 +190,10 @@ Source: short `qa`, `voice`, `cost` on the 2.2 draft, plus the author's moto dry
 | 101 | P2 | 2.3 qa | Lab 4 said the FAILED deployment stays in the deployments list; the stable waiter only returns once one deployment is left. Concurrency text implied unlimited queueing (GitHub keeps one pending run) | Lab 4 reads service events; queue behaviour stated |
 | 102 | P2 | 2.3 cost | No stale-lock guidance after a cancelled/timed-out CI apply; merge during teardown; failing-task cost (1-min Fargate minimum); Actions minutes per job; LCU and ongoing-cost lines | Added |
 | 103 | P2 | 2.3 voice | rollout / steady state / pipefail undefined; long CD sentence; privilege escalation and resource-level jargon; Lab 4 reassurance; neutral debugging-lab teammate | Fixed |
+| 104 | P2 | 2.4 design | CONTRACT planned `:pull_request` trust on `gha-deploy` (would let unreviewed branches push images) | Separate read-only `gha-plan` (pull_request + main); CONTRACT revised |
+| 105 | P2 | 2.4 cost | Actions minutes counted only Terraform jobs; dev hours under-stated; no stale-lock fix in §9; teardown confirmations in Labs 3/4; task size and image size unstated; cron can lock during teardown | Full minutes table; 3–3.5 h; force-unlock line; `teardown.sh` destroy gets `-lock-timeout=10m` |
+| 106 | P2 | 2.4 qa | Time table 6.5–8 h vs 6.5–8.5 h; "UI as of" missing on re-run/run-workflow steps; plugin-cache reuse needs a linux_amd64 hash; `amazon-ecr-login` not in toolsPinned; self-check 4 wording; break.sh said Lab 2 | Fixed; self-check 7 changed to a setting-level drift (adopting a hand-made resource would need import) |
+| 107 | P3 | 2.4 voice | Drift paragraph overloaded, cron/plugin cache undefined, dense expected result, blaming quotes | Fixed |
 
 ## Fix list — 2.1 review (2026-12-13)
 

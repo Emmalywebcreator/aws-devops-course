@@ -1,0 +1,39 @@
+output "alb_dns_name" {
+  description = "Public DNS name of the load balancer."
+  value       = aws_lb.this.dns_name
+}
+
+output "alb_arn_suffix" {
+  description = "Load balancer ARN suffix (used by CloudWatch metrics)."
+  value       = aws_lb.this.arn_suffix
+}
+
+output "target_group_arn_suffix" {
+  description = "Target group ARN suffix (used by CloudWatch metrics)."
+  value       = aws_lb_target_group.app.arn_suffix
+}
+
+output "cluster_name" {
+  description = "ECS cluster name."
+  value       = aws_ecs_cluster.this.name
+}
+
+output "service_name" {
+  description = "ECS service name."
+  value       = aws_ecs_service.app.name
+}
+
+output "task_exec_role_name" {
+  description = "Name of the task execution role."
+  value       = aws_iam_role.task_exec.name
+}
+
+output "task_role_name" {
+  description = "Name of the task role (the app's own permissions)."
+  value       = aws_iam_role.task.name
+}
+
+output "log_group_name" {
+  description = "CloudWatch log group for the app."
+  value       = aws_cloudwatch_log_group.app.name
+}
