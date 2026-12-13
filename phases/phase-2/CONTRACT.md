@@ -21,6 +21,7 @@ aws-devops-platform/
 ├── .github/workflows/
 │   ├── ci.yml                # on pull_request: pytest + docker build
 │   ├── deploy.yml            # on push to main: build → push ECR sha tag → deploy dev (terraform apply, only if dev is up; 2.3)
+│   ├── release.yml           # Run workflow on main, input vX.Y.Z: retag main's sha image (no rebuild) + git tag (2.5)
 │   └── terraform.yml         # on pull_request (infra paths): fmt, validate, plan dev as gha-plan; daily + on demand: drift check (2.4)
 ├── infra/
 │   ├── bootstrap/            # long-lived, see §2 — NOT destroyed by Phase 2 teardown
