@@ -7,7 +7,7 @@ Source of truth for module rules: [CLAUDE.md](CLAUDE.md) · template: [templates
 
 - **Stage:** Sessions A–C approved; Phase 0 modules 0.0–0.6 all written and reviewed (0.1 `020cf2e`; 0.2–0.5 PR #6; 0.6 drafted + reviewed 2026-12-12 on `feat/module-0.6`). Phase 2 exit contract + Phase 3 modules 3.1–3.5 drafted. Nothing run against AWS by a human yet; every `lastVerified` is null.
 - **Legacy content:** `index.html` (Module 0 + Months 1–6) remains published and unchanged.
-- **Exact next step:** commit + PR `feat/module-1.4`; re-run a `labs` replay of 1.4 (short qa passed); then session 11 = module 1.5 (OIDC provider + `gha-deploy` role in Terraform, CI pushes to ECR). The **human run of Phase 0** (fix list #25) is still outstanding and gates marking any Phase 0 module ✅.
+- **Exact next step:** commit + PR `feat/module-1.4`; commit + PR `feat/module-1.5`; labs replays of 1.4 and 1.5 still pending; then session 12 = module 1.6 (Phase 1 gate). The **human run of Phase 0** (fix list #25) is still outstanding and gates marking any Phase 0 module ✅.
 
 ## Session order (revised 2026-11-17, confirmed)
 
@@ -18,7 +18,7 @@ Source of truth for module rules: [CLAUDE.md](CLAUDE.md) · template: [templates
 | C | Scope drafts for 0.1–0.6 (`phases/phase-0/*/scope.md`, not published by the site) | ✅ approved (`1a0e80e`) |
 | — | **Gate: A, B, C approved** | |
 | 1–6 | Phase 0 modules 0.1 → 0.6 (one session each; labs/cost/qa agents; commit) | 🟦 all written + reviewed; awaiting human run |
-| 7–12 | Phase 1 modules 1.1 → 1.6 (1.4 may run before 1.3; 1.5 needs 1.3 + 1.4) | 🟨 1.1–1.3 written + reviewed; 1.4 written, voice+cost reviewed, qa+labs pending (2026-12-12); 1.5 next |
+| 7–12 | Phase 1 modules 1.1 → 1.6 (1.4 may run before 1.3; 1.5 needs 1.3 + 1.4) | 🟨 1.1–1.3 written + reviewed; 1.4 and 1.5 written + reviewed (short qa/voice/cost; labs replays pending) (2026-12-13); 1.6 next |
 | 13–21 | Phase 2 modules 2.1 → 2.9 (2.4 after 2.2; 2.7 after 2.3) | ⬜ |
 | 22 | Contract reconciliation (Phase 2 output vs `phases/phase-2/CONTRACT.md`) | ⬜ |
 | 23 | Phase 3 fix-up (dangling Phase 1/2 references, re-run qa on 3.1–3.5) | ⬜ |
@@ -70,7 +70,7 @@ DoD columns: **T** full template · **H** every command run by a human · **C** 
 | 1 | 1.2 Containers: Dockerfile and Compose (`phases/phase-1/02-containers`) | M1 W2 | 🟦 | ✅ | | ✅ | ✅ | ✅ | ✅ | ✅ (2026-12-12) | ✅ |
 | 1 | 1.3 Continuous integration with GitHub Actions (`phases/phase-1/03-ci-github-actions`) | M1 W4 (CI half) | 🟦 | ✅ | | ✅ | ✅ | ✅ | ✅ | ✅ (2026-12-12) | ✅ |
 | 1 | 1.4 Infrastructure as Code intro: Terraform with local state (`phases/phase-1/04-terraform-intro`) | M2 W1 concepts + new | 🟨 | ✅ | | ✅ | ✅ | ✅ | ✅ | ✅ short qa (2026-12-12); labs replay pending | ✅ |
-| 1 | 1.5 CI publishes to ECR via OIDC | M1 W3 (ECR) + W4 (OIDC) | ⬜ | | | | | | | | |
+| 1 | 1.5 CI publishes images to ECR via OIDC (`phases/phase-1/05-ci-publish-ecr`) | M1 W3 (ECR) + W4 (OIDC) | 🟨 | ✅ | | ✅ | ✅ | ✅ | ✅ | ✅ short qa (2026-12-13); labs replay pending | ✅ |
 | 1 | 1.6 Phase 1 gate | M1 W6 + new | ⬜ | | | | | | | | |
 | 2 | 2.1 ECS on Fargate by hand | M1 W3 | ⬜ | | | | | | | | |
 | 2 | 2.2 Terraform for real: remote state, modules, network + ECS | M2 W1–W2, W4 | ⬜ | | | | | | | | |
@@ -172,6 +172,18 @@ Source: `qa` ×4 (one per module), `cost`, `labs` ×2, `voice`, run 2026-12-12 o
 - Labs are not one-directory-per-lab in 0.2 and 0.4 (CLAUDE.md convention) — needs restructure or an agreed exception.
 - Every AWS/GitHub step in 0.2–0.5 still unrun by a human (fix list #25); NAT us-east-1 rate to re-confirm then.
 - README / `deploy.ps1` still describe the pre-Vercel publish path.
+
+## Fix list — 1.5 review (2026-12-13)
+
+Source: short `qa` (docs only), `voice`, `cost` on the 1.5 draft. Terraform `validate` + moto apply/drift/destroy run by the author once memory allowed (user paused other containers). All applied before the first commit.
+
+| # | Pri | Where | Problem | Fix |
+|---|---|---|---|---|
+| 79 | P1 | 1.5 §9 | Imported-OIDC-provider warning came after `terraform destroy` → would delete another project's provider; count wrong in that case | Ordered steps: remove publish job → delete secret → `state rm` if imported → images → destroy ("5, or 4") |
+| 80 | P1 | 1.5 §4 / front-matter | Skip-teardown "USD 0.003/day" didn't follow from 0.3 GB (= 0.001) | 0.001/day now, ≈ 0.003/day at the 10-image cap |
+| 81 | P2 | 1.5 role policy | `ecr:BatchGetImage` (in AWS's push-permissions list) missing | Added (tf, module, self-check) |
+| 82 | P2 | 1.5 Concepts/labs | token/claim/STS/federated/`AssumeRoleWithWebIdentity` undefined; immutable-subject paragraph overloaded (now a labelled example + why); `Federated` principal unexplained; job-level permissions "why"; Lab 1 edited before branching | Fixed |
+| 83 | P3 | 1.5 | Teardown confirms (secret, publish job, branch), kept list (tfvars, IDs step), lifecycle "never more than 10" → "about 10", `list-images` failure path, scientific notation | Fixed |
 
 ## Fix list — 1.4 review (2026-12-12, partial)
 
@@ -320,3 +332,4 @@ Network drill (M1 §1.5), 0.3b error table, M5 fail-a-gate demos, M3 failure inj
 | 2026-12-12 | Module 1.2 written on `feat/module-1.2` (stacked on 1.1): Compose/buildx apt pins, Dockerfile on `python:3.12.16-slim` (non-root uid 10001, cache-ordered), `.dockerignore` with build-context demo, `compose.yaml` with Python healthcheck, legacy network drill kept, curl-less healthcheck debugging lab; qa/cost/labs/voice review, fixes #64–#70 | Built + ran with Docker 29.1.3 (legacy builder, Compose v5.8.1; pinned compose 2.40.3 / buildx 0.30.1 not installable without sudo, download denied); every curl, drill fault and debug step observed; `.dockerignore` fix re-tested; session's dangling images removed | PR; module 1.3 |
 | 2026-12-12 | PRs #8 (1.1) and #9 (1.2) merged. Module 1.3 written: `ci.yml` (test job on Python 3.12.16 with pip cache; image job `needs: test` with build + smoke test; `permissions: contents: read`, concurrency, timeouts; checkout/setup-python @v7, ubuntu-24.04), red-build lab, two-stage debugging lab (base-branch filter, missing requirements file); qa/cost/labs/voice review, fixes #71–#75 | Job commands run in `python:3.12.16-slim` and local Docker; debug-lab errors captured; action inputs checked against `action.yml` @v7; Python 3.12.16 in the runner manifest; free-plan rulesets public-only and 2,000 minutes confirmed in GitHub docs/pricing; labs agent replayed every git step with a bare origin; no real Actions run | PR; module 1.4 |
 | 2026-12-12 | PR #10 merged (1.3). User decisions: 1.4/1.5 split (ECR in 1.4, OIDC in 1.5); user installed Terraform 1.17.2 for verification. Module 1.4 written: `infra/bootstrap` (ECR repo + lifecycle policy, default tags, `~> 1.17.0` / `~> 6.73`, reference lock pins aws 6.75.0), export-credentials bridge for `aws login`, plan-reading, drift, destroy/rebuild, lost-state + `import` debugging lab; voice + cost reviews applied (#76–#78); qa + labs stopped | `fmt`/`init`/`validate` on the reference; plan/apply/drift/replace/lost-state/import/destroy against moto 5.2.7; `break.sh` smoke-tested; no real AWS | Commit + PR; re-run qa + labs on 1.4; module 1.5 |
+| 2026-12-13 | PR #11 merged (1.4). Module 1.5 written: OIDC provider + `gha-deploy` role (trust: this repo on main, immutable subject with IDs; ECR push-only) in `infra/bootstrap`, IDs step + `publish` job (OIDC, `sha-<12>` tags) in `ci.yml`, policy-simulator boundary lab, trust-policy drift debugging lab; CONTRACT note (main-only trust in 1.5); short qa/voice/cost, fixes #79–#83 | GitHub/AWS docs checked (immutable sub, contexts, id-token, thumbprint, ECR push actions, action inputs); `terraform validate`; moto apply (5 added), trust/policy output, `break.sh` → plan drift → apply; simulator not supported by moto; no real AWS / Actions run | PR; labs replays 1.4–1.5; module 1.6 |
