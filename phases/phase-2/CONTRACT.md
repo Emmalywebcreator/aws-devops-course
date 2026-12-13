@@ -103,6 +103,8 @@ terraform -chdir=infra/envs/dev apply -var "image_tag=$IMAGE_TAG"
 curl -fsS "http://$(terraform -chdir=infra/envs/dev output -raw alb_dns_name)/health"   # {"status":"ok"}
 
 ./scripts/teardown.sh dev       # destroy + check_tags.py; exit 0 only when nothing tagged env=dev remains
+                                # (except ECS resources already INACTIVE / DELETE_IN_PROGRESS / gone: they cost nothing;
+                                #  a DRAINING service counts; any failed check exits 2 — rule set in 2.2)
 ```
 
 ## 6. Cost baseline Phase 3 assumes for one running env
