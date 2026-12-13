@@ -52,7 +52,7 @@ resource "aws_vpc_security_group_egress_rule" "app_out" {
 # --- Logs --------------------------------------------------------------------------------------------
 resource "aws_cloudwatch_log_group" "app" {
   name              = "/ecs/${local.name}"
-  retention_in_days = 7
+  retention_in_days = 14
 }
 
 # --- Roles: execution role (ECS pulls the image, writes logs, reads secrets) and task role (the app) ---

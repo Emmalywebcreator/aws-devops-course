@@ -1,0 +1,68 @@
+# Release: give the image that main runs now a version number, without rebuilding it.
+# Actions tab → Release → Run workflow (branch: main) → version, e.g. v1.0.0.
+# Build once, release the same bytes: vX.Y.Z is a second tag on main's sha-… image, plus a matching git tag.
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to release, e.g. v1.0.0 (vMAJOR.MINOR.PATCH)"
+        required: true
+        type: string
+
+permissions:
+  contents: write # push the git tag
+  id-token: write # temporary AWS credentials (OIDC, gha-deploy: main only)
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main' # releases come from main only (gha-deploy trusts nothing else)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      VERSION: ${{ inputs.version }}
+      REPO: aws-devops-platform
+      AWS_REGION: us-east-1
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check the version number
+        run: |
+          [[ "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::version must look like v1.2.3, got '$VERSION'"; exit 1; }
+          if git ls-remote --exit-code --tags origin "refs/tags/$VERSION" >/dev/null; then
+            echo "::error::$VERSION already exists: a version is released once, then never changes"; exit 1
+          fi
+      - name: Get temporary AWS credentials (OIDC, no keys)
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: us-east-1
+      - name: Tag main's image as the release (no rebuild)
+        run: |
+          SHA_TAG="sha-${GITHUB_SHA::12}"
+          # The exact manifest that Deploy pushed for this commit (fails if Deploy hasn't published it yet).
+          aws ecr batch-get-image --repository-name "$REPO" --image-ids imageTag="$SHA_TAG" \
+            --query 'images[0].[imageManifest,imageManifestMediaType]' --output json > image.json
+          MANIFEST="$(jq -r '.[0] // empty' image.json)"
+          MEDIA="$(jq -r '.[1] // empty' image.json)"
+          [ -n "$MANIFEST" ] || { echo "::error::$SHA_TAG isn't in ECR: wait for this commit's Deploy run to publish it"; exit 1; }
+          # ImageAlreadyExistsException = this exact tag on this exact image already (a re-run after a failed git push): fine.
+          if ! aws ecr put-image --repository-name "$REPO" --image-tag "$VERSION" \
+                 --image-manifest "$MANIFEST" --image-manifest-media-type "$MEDIA" > /dev/null 2> err.txt; then
+            grep -q ImageAlreadyExistsException err.txt || { cat err.txt; exit 1; }
+          fi
+          DIGEST="$(aws ecr describe-images --repository-name "$REPO" --image-ids imageTag="$VERSION" \
+                      --query 'imageDetails[0].imageDigest' --output text)"
+          {
+            echo "### Released \`$VERSION\`"
+            echo "- same image as \`$SHA_TAG\` (commit \`$GITHUB_SHA\`)"
+            echo "- digest \`$DIGEST\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Tag the commit in Git
+        run: |
+          git tag "$VERSION" "$GITHUB_SHA"
+          git push origin "refs/tags/$VERSION"

@@ -7,7 +7,7 @@ Source of truth for module rules: [CLAUDE.md](CLAUDE.md) · template: [templates
 
 - **Stage:** Sessions A–C approved; Phase 0 modules 0.0–0.6 all written and reviewed (0.1 `020cf2e`; 0.2–0.5 PR #6; 0.6 drafted + reviewed 2026-12-12 on `feat/module-0.6`). Phase 2 exit contract + Phase 3 modules 3.1–3.5 drafted. Nothing run against AWS by a human yet; every `lastVerified` is null.
 - **Legacy content:** `index.html` (Module 0 + Months 1–6) remains published and unchanged.
-- **Exact next step:** reviews of 2.5, then commit + PR `feat/module-2.5`; then module 2.6 (blue/green, approval, auto-rollback, failure flags, runbook). Still open: labs replays of 1.4–2.1 and 2.3–2.5; the human runs (fix list #25); cost-allocation tags (2.9); HTTPS track placement.
+- **Exact next step:** reviews of 2.6, then commit + PR `feat/module-2.6`; then module 2.7 (observability I). Still open: labs replays of 1.4–2.1 and 2.3–2.6; the human runs (fix list #25); cost-allocation tags (2.9); HTTPS track placement; `ORDERS_API_KEY` placement (CONTRACT says 2.6; not added); 2.6's unverifiable items (target-group swap drift after a blue/green deployment, first-deployment pause).
 
 ## Session order (revised 2026-11-17, confirmed)
 
@@ -19,7 +19,7 @@ Source of truth for module rules: [CLAUDE.md](CLAUDE.md) · template: [templates
 | — | **Gate: A, B, C approved** | |
 | 1–6 | Phase 0 modules 0.1 → 0.6 (one session each; labs/cost/qa agents; commit) | 🟦 all written + reviewed; awaiting human run |
 | 7–12 | Phase 1 modules 1.1 → 1.6 (1.4 may run before 1.3; 1.5 needs 1.3 + 1.4) | 🟨 all drafted (2026-12-13): 1.1–1.3 fully reviewed; 1.4–1.6 short qa/voice/cost (labs replays pending) |
-| 13–21 | Phase 2 modules 2.1 → 2.9 (2.4 after 2.2; 2.7 after 2.3) | 🟨 2.1–2.4 written + reviewed (PR #17 merged); 2.5 drafting (2026-12-13) |
+| 13–21 | Phase 2 modules 2.1 → 2.9 (2.4 after 2.2; 2.7 after 2.3) | 🟨 2.1–2.5 written + reviewed (PR #18 merged); 2.6 drafting (2026-12-13) |
 | 22 | Contract reconciliation (Phase 2 output vs `phases/phase-2/CONTRACT.md`) | ⬜ |
 | 23 | Phase 3 fix-up (dangling Phase 1/2 references, re-run qa on 3.1–3.5) | ⬜ |
 | 24 | 3.6 Phase 3 capstone | ⬜ |
@@ -77,7 +77,7 @@ DoD columns: **T** full template · **H** every command run by a human · **C** 
 | 2 | 2.3 Continuous deployment + rollback basics (`phases/phase-2/03-continuous-deployment`) | M1 W4 (CD) + W5 | 🟨 | ✅ | | ✅ | ✅ | ✅ | ✅ | ✅ short qa/voice/cost (2026-12-13) | ✅ |
 | 2 | 2.4 Terraform in CI + drift detection (`phases/phase-2/04-terraform-in-ci`) | M2 W3 | 🟨 | ✅ | | ✅ | ✅ | ✅ | ✅ | ✅ short qa/voice/cost (2026-12-13) | ✅ |
 | 2 | 2.5 Safe releases I: versioned, immutable artifacts (`phases/phase-2/05-versioned-immutable-artifacts`) | M3 W1–W2 | 🟨 | ✅ | | ✅ | ✅ | ✅ | ✅ | ✅ short qa/voice/cost (2026-12-13) | ✅ |
-| 2 | 2.6 Safe releases II: ECS-native blue/green, approval, rollback | M3 W3–W4 | ⬜ | | | | | | | | |
+| 2 | 2.6 Safe releases II: blue/green, approval, automatic rollback (`phases/phase-2/06-blue-green-approval-rollback`) | M3 W3–W4 | 🟨 | ✅ | | ✅ | ✅ | ✅ | ✅ | ✅ short qa/voice/cost (2026-12-14) | ✅ |
 | 2 | 2.7 Observability I: logs, metrics, SLOs | M4 W1–W2 | ⬜ | | | | | | | | |
 | 2 | 2.8 Observability II: alarms, dashboards, incident drill | M4 W3–W4 | ⬜ | | | | | | | | |
 | 2 | 2.9 Phase 2 gate | M2 W4 + M6 W2 + new | ⬜ | | | | | | | | |
@@ -197,6 +197,12 @@ Source: short `qa`, `voice`, `cost` on the 2.2 draft, plus the author's moto dry
 | 108 | P2 | 2.5 qa | Blue/green recommendation misquoted ("for new projects", wrong page); lifecycle rule 2 counts released images too; "tag as trustworthy as a digest" ignored deletion; Release re-run after a failed git push hit ImageAlreadyExistsException | Exact quote + deployment-type-bluegreen.html; wording in module, self-check, main.tf; softened; release.yml treats ImageAlreadyExists as done |
 | 109 | P2 | 2.5 cost | Actions minutes under-counted (4 PRs, 6 Deploy runs, Lab 4 with dev up); ECR ceiling ignored untagged images; no bring-up for the debugging lab in a new sitting; no fix if the repo stays MUTABLE | Recounted (65–80 min); ceiling + assumptions; bring-up block; §9 bootstrap plan check + apply |
 | 110 | P3 | 2.5 voice | Blaming scenario; planned failure not announced; digest/lifecycle sentences dense; semver example; workflow permission glosses | Fixed |
+| 111 | P1 | 2.6 qa | `AmazonECSInfrastructureRolePolicyForLoadBalancers` ARN had `service-role/` (apply would fail; `validate` couldn't run here and wouldn't catch it) | Fixed, checked against the AWS managed-policy reference |
+| 112 | P2 | 2.6 cost | Destroy with a deployment paused for approval unverified; Actions worst case and deployment count; timeout traceability | `teardown.sh` rolls back a paused deployment first; service `force_delete = true`; §9 checks no tasks; figures itemised |
+| 113 | P2 | 2.6 qa | Lab 4b traffic window vs ALB metric delay; clearing apply while alarm still ALARM; UI-as-of dates; `amazon-ecr-login` pin; break.sh order wording | 3.5 min of traffic; wait for OK; fixed |
+| 114 | P3 | 2.6 voice | Dense listener/role/pause sentences; `notBreaching` why; blame wording; author-facing drift note; file list | Fixed |
+| 115 | P3 | 2.4/2.5 solutions | Reference `ecs-service/main.tf` still had log retention 7 (learners set 14 in 2.4 Lab 3) | 14 in both reference trees |
+| 116 | P2 | 2.6 env | `terraform validate` timed out (provider plugin start, 1.9 GB RAM) for both roots; HCL checked by hand against provider v6.75.0 docs by qa | **Open:** run `validate` before or during the human run |
 
 ## Fix list — 2.1 review (2026-12-13)
 
