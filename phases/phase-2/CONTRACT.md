@@ -21,7 +21,7 @@ aws-devops-platform/
 ├── .github/workflows/
 │   ├── ci.yml                # on pull_request: pytest + docker build
 │   ├── deploy.yml            # on push to main: build → push ECR sha tag → deploy dev (terraform apply, only if dev is up; 2.3)
-│   └── terraform.yml         # on pull_request: fmt, validate, plan (dev)
+│   └── terraform.yml         # on pull_request (infra paths): fmt, validate, plan dev as gha-plan; daily + on demand: drift check (2.4)
 ├── infra/
 │   ├── bootstrap/            # long-lived, see §2 — NOT destroyed by Phase 2 teardown
 │   ├── modules/
@@ -33,7 +33,9 @@ aws-devops-platform/
 ├── scripts/
 │   ├── teardown.sh           # ./scripts/teardown.sh <env>  — destroys envs/<env>, then verifies
 │   ├── check_tags.py         # lists tagged resources still present; exit 1 if any
-│   └── ecs_status.py
+│   ├── verify_deploy.sh      # <env> <tag>: wait for stable, exit 0 only if <tag> is running (2.3)
+│   ├── env_is_up.sh          # <env>: prints up=true|false; exit 1 on unexpected errors (2.4)
+│   └── tf_plan.sh            # <env>: plan against live state + live image tag; exit 0/2/1 like -detailed-exitcode (2.4)
 └── docs/
     └── runbook.md
 ```
@@ -46,7 +48,8 @@ Created in Phase 1.4 (ECR repository) and 1.5 (OIDC provider, `gha-deploy` role)
 |---|---|---|
 | ECR repository | `aws-devops-platform` | `image_tag_mutability = "IMMUTABLE"` (from 2.5); lifecycle keeps last 10 images |
 | IAM OIDC provider | `token.actions.githubusercontent.com` | |
-| IAM role (CI) | `gha-deploy` | trust limited to the learner's repo (`sub` format per AUDIT §6). **Must trust both** `…:ref:refs/heads/main` (deploys) **and** `…:pull_request` (PR plans — Phase 3.1 matrix, 3.2 `policy` job). *(1.5 creates the role trusting `…:ref:refs/heads/main` only, with ECR-push permissions, using GitHub's immutable subject `repo:OWNER@OWNER-ID/REPO@REPO-ID:…` for repos created after 15 July 2026; the `:pull_request` subject is added when PR plans first need it, together with read-only permissions, so a PR can never push images.)* Permissions must include read on every `envs/*/terraform.tfstate` key and read/write/delete on `envs/*/*.tflock` (S3 native locking writes a lock object even for `plan`), plus read-only describe on the services Terraform manages. |
+| IAM role (CI) | `gha-deploy` | trust limited to the learner's repo, **`…:ref:refs/heads/main` only** (immutable subject `repo:OWNER@OWNER-ID/REPO@REPO-ID:…`, repos created after 15 July 2026). Permissions: ECR push (1.5) + inline `deploy-dev` (2.3): read for refresh, register/deregister task definitions, `ecs:UpdateService` on `orders-dev/orders-api`, `iam:PassRole` on the two `orders-dev` task roles to `ecs-tasks.amazonaws.com`, read/write dev's state and lock. It cannot create or change infrastructure. Secret: `AWS_DEPLOY_ROLE_ARN`. |
+| IAM role (CI, read-only) | `gha-plan` | *(2.4; revised 2026-12-13: replaces the earlier plan to add `:pull_request` to `gha-deploy`, which would have let unreviewed branches push images.)* Trusts `…:pull_request` **and** `…:ref:refs/heads/main` (scheduled drift check). Inline `plan-dev`: the shared `terraform_read_actions` list, `s3:GetObject` on dev's state, Get/Put/Delete on dev's `.tflock` only. Phase 3 PR jobs (3.1 matrix, 3.2 `policy`) use this role via `AWS_PLAN_ROLE_ARN`, extending state/lock read to each new `envs/*` key. |
 | S3 bucket (Terraform state) | `tfstate-<account-id>-<region>` | versioned, encrypted, public access blocked; backend uses `use_lockfile = true`; **lifecycle rule expires noncurrent object versions after 30 days** |
 
 Ongoing cost (`us-east-1`, author's figures as of 2026-11-17, not yet checked against https://aws.amazon.com/ecr/pricing/ and https://aws.amazon.com/s3/pricing/): ECR storage USD 0.10/GB-month × (≈ 150 MB image × 10 kept ≈ 1.5 GB) ≈ **USD 0.15/month**; S3 state (a few MB, versions expire after 30 days) < **USD 0.01/month**. Phase 3 assumes these exist.

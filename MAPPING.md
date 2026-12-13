@@ -38,7 +38,7 @@ Legend: **→** where it goes · ⤴ moved to Phase 3 (to be logged in PROGRESS.
 | M1 W6 | §1.9 Docs, evidence, review | **1.6 Phase 1 gate** (evidence + review) | — | Review answers → `/solutions/`, out of nav. |
 | M2 W1 | §2.1–2.5 Why IaC, concepts, install, domain + remote state bucket | **Concepts + install → 1.4 IaC intro.** **Remote state bucket → 2.2** | — | Pin the Terraform CLI version (apt + `setup-terraform` `terraform_version`). Domain → optional track (M-5). |
 | M2 W2 | §2.6 Global layer, modules, dev env | **2.2 Terraform for real: remote state, modules, network + ECS stack** | Separate env directories / `TFVARS_COMMON` → ⤴ multi-env | Single env only. ✂ "Month 3 sets ECR IMMUTABLE" / "see Month 4" comments. |
-| M2 W3 | §2.7 HTTPS, staging, prod-as-plan, CI, drift | **Terraform CI (fmt/validate/plan on PR) + drift exercise → 2.4.** **HTTPS → 2.4 optional track** | Staging, prod-as-plan, promotion → ⤴ multi-env | — |
+| M2 W3 | §2.7 HTTPS, staging, prod-as-plan, CI, drift | **Terraform CI (fmt/validate/plan on PR) + drift exercise → 2.4.** **HTTPS → deferred (2026-12-13, placement TBD)** | Staging, prod-as-plan, promotion → ⤴ multi-env | — |
 | M2 W4 | §2.8 Cost, teardown, docs | Folded into **2.2** (teardown) and **2.9** (cost report, docs) | — | Replace prose teardown with commands + a `check_tags.py` confirmation. Activate cost-allocation tags here, not in Month 6. |
 | M3 W1 | §3.1–3.3 Release flow design, blue/green choice | **2.5 Safe releases I: versioned, immutable artifacts** | — | Cite the AWS doc for "ECS-native blue/green recommended for new projects" (AUDIT §6). |
 | M3 W2 | §3.4 Versioned artifacts, better tests | **2.5** | — | ECR `IMMUTABLE` is introduced here, in its own module. |
@@ -67,7 +67,7 @@ Legend: **→** where it goes · ⤴ moved to Phase 3 (to be logged in PROGRESS.
 | 2.1 | ECS on Fargate by hand (CLI): task vs service, ALB | M1 W3 | `scripts/vpc-up.sh` / `vpc-down.sh` (from 0.5, no-NAT mode); ECS resources torn down same session |
 | 2.2 | Terraform for real: remote state, modules, network + ECS | M2 W1–W2, W4 | `infra/` modules + `envs/dev` |
 | 2.3 | Continuous deployment to ECS + rollback basics | M1 W4 (CD) + M1 W5 | `deploy.yml` (guarded `terraform apply` on dev), `infra/bootstrap/deploy-permissions.tf`, ECS circuit breaker, `scripts/verify_deploy.sh`. *Revised 2026-12-13 (user decisions): CI deploys through Terraform only when dev is up; rollback = circuit breaker only; `ecs_status.py` dropped.* |
-| 2.4 | Terraform in CI + drift (HTTPS optional track) | M2 W3 | `terraform.yml` |
+| 2.4 | Terraform in CI + drift | M2 W3 | `terraform.yml` (fmt/validate + plan on PRs, daily drift), `infra/bootstrap/plan-role.tf` (`gha-plan`), `scripts/tf_plan.sh`, `scripts/env_is_up.sh`. *Revised 2026-12-13 (user decisions): HTTPS optional track deferred out of 2.4 (placement TBD); plan shown in the run summary, not a PR comment.* |
 | 2.5 | Safe releases I: versioned, immutable artifacts | M3 W1–W2 | tagging scheme, ECR immutability |
 | 2.6 | Safe releases II: blue/green, approval, auto-rollback | M3 W3–W4 | CodeDeploy (or ECS-native) config, runbook |
 | 2.7 | Observability I: structured logs, metrics, SLOs | M4 W1–W2 | logging middleware, metrics |
