@@ -1,0 +1,5 @@
+# Terraform: provider downloads, and state (which can hold secrets) never go to Git
+.terraform/
+*.tfstate
+*.tfstate.*
+crash.log

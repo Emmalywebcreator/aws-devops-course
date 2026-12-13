@@ -7,7 +7,7 @@ Source of truth for module rules: [CLAUDE.md](CLAUDE.md) · template: [templates
 
 - **Stage:** Sessions A–C approved; Phase 0 modules 0.0–0.6 all written and reviewed (0.1 `020cf2e`; 0.2–0.5 PR #6; 0.6 drafted + reviewed 2026-12-12 on `feat/module-0.6`). Phase 2 exit contract + Phase 3 modules 3.1–3.5 drafted. Nothing run against AWS by a human yet; every `lastVerified` is null.
 - **Legacy content:** `index.html` (Module 0 + Months 1–6) remains published and unchanged.
-- **Exact next step:** open the PR for `feat/module-2.1`; then session 14 = module 2.2 (Terraform for real: remote state, modules, network + ECS, per CONTRACT §4). Still open: labs replays of 1.4–1.6, the human runs of Phase 0 and Phase 1 (fix list #25).
+- **Exact next step:** open the PR for `feat/module-2.2`; then session 15 = module 2.3 (continuous deployment + rollback basics: CI deploys `envs/dev` with a new image tag). Still open: labs replays of 1.4–2.2, the human runs of Phases 0–1 (fix list #25), and activating cost-allocation tags (MAPPING M2 W4; deferred to 2.9's cost report).
 
 ## Session order (revised 2026-11-17, confirmed)
 
@@ -19,7 +19,7 @@ Source of truth for module rules: [CLAUDE.md](CLAUDE.md) · template: [templates
 | — | **Gate: A, B, C approved** | |
 | 1–6 | Phase 0 modules 0.1 → 0.6 (one session each; labs/cost/qa agents; commit) | 🟦 all written + reviewed; awaiting human run |
 | 7–12 | Phase 1 modules 1.1 → 1.6 (1.4 may run before 1.3; 1.5 needs 1.3 + 1.4) | 🟨 all drafted (2026-12-13): 1.1–1.3 fully reviewed; 1.4–1.6 short qa/voice/cost (labs replays pending) |
-| 13–21 | Phase 2 modules 2.1 → 2.9 (2.4 after 2.2; 2.7 after 2.3) | 🟨 2.1 written + reviewed (short qa/voice/cost, 2026-12-13); 2.2 next |
+| 13–21 | Phase 2 modules 2.1 → 2.9 (2.4 after 2.2; 2.7 after 2.3) | 🟨 2.1, 2.2 written + reviewed (short qa/voice/cost, 2026-12-13); 2.3 next |
 | 22 | Contract reconciliation (Phase 2 output vs `phases/phase-2/CONTRACT.md`) | ⬜ |
 | 23 | Phase 3 fix-up (dangling Phase 1/2 references, re-run qa on 3.1–3.5) | ⬜ |
 | 24 | 3.6 Phase 3 capstone | ⬜ |
@@ -73,7 +73,7 @@ DoD columns: **T** full template · **H** every command run by a human · **C** 
 | 1 | 1.5 CI publishes images to ECR via OIDC (`phases/phase-1/05-ci-publish-ecr`) | M1 W3 (ECR) + W4 (OIDC) | 🟨 | ✅ | | ✅ | ✅ | ✅ | ✅ | ✅ short qa (2026-12-13); labs replay pending | ✅ |
 | 1 | 1.6 Phase 1 gate (`phases/phase-1/06-phase-1-gate`; rules `assessments/phase-1-gate.md`; rubric `solutions/assessments/phase-1-exit-gate-key.md`) | M1 W6 + new | 🟨 | ✅ | | ✅ | ✅ | ✅ | ✅ | ✅ short qa (2026-12-13); labs replay pending | ✅ |
 | 2 | 2.1 ECS on Fargate by hand (`phases/phase-2/01-ecs-fargate-by-hand`) | M1 W3 | 🟨 | ✅ | | ✅ | ✅ | ✅ | ✅ | ✅ short qa (2026-12-13); labs replay pending | ✅ |
-| 2 | 2.2 Terraform for real: remote state, modules, network + ECS | M2 W1–W2, W4 | ⬜ | | | | | | | | |
+| 2 | 2.2 Terraform for real: remote state, modules, network + ECS (`phases/phase-2/02-terraform-for-real`) | M2 W1–W2, W4 | 🟨 | ✅ | | ✅ | ✅ | ✅ | ✅ | ✅ short qa (2026-12-13); labs replay pending | ✅ |
 | 2 | 2.3 Continuous deployment + rollback basics | M1 W4 (CD) + W5 | ⬜ | | | | | | | | |
 | 2 | 2.4 Terraform in CI + drift (HTTPS optional) | M2 W3 | ⬜ | | | | | | | | |
 | 2 | 2.5 Safe releases I: versioned, immutable artifacts | M3 W1–W2 | ⬜ | | | | | | | | |
@@ -172,6 +172,19 @@ Source: `qa` ×4 (one per module), `cost`, `labs` ×2, `voice`, run 2026-12-12 o
 - Labs are not one-directory-per-lab in 0.2 and 0.4 (CLAUDE.md convention) — needs restructure or an agreed exception.
 - Every AWS/GitHub step in 0.2–0.5 still unrun by a human (fix list #25); NAT us-east-1 rate to re-confirm then.
 - README / `deploy.ps1` still describe the pre-Vercel publish path.
+
+## Fix list — 2.2 review (2026-12-13)
+
+Source: short `qa`, `voice`, `cost` on the 2.2 draft, plus the author's moto dry run. All applied before the first commit.
+
+| # | Pri | Where | Problem | Fix |
+|---|---|---|---|---|
+| 93 | P1 | `scripts/check_tags.py` | Ignored every non-ACTIVE ECS resource, incl. a DRAINING service (tasks still running) and failed lookups (expired session) → false exit 0 | Ignores only INACTIVE / DELETE_IN_PROGRESS / confirmed gone; any lookup error → exit 2; re-tested (1 / 0 / 2); CONTRACT §5 states the exception |
+| 94 | P1 | `teardown.sh` (dry run) | `destroy` only deregisters task definitions, which stay tagged forever → `check_tags` could never pass on real AWS | `teardown.sh` deletes INACTIVE revisions (exact family match, not prefix) |
+| 95 | P2 | 2.2 Lab 2 | Copying the reference `outputs.tf` referenced the not-yet-added service module → plan error | Lab 2 gives a network-only `outputs.tf`; full one in Lab 3 |
+| 96 | P2 | 2.2 Lab 3/4 | Reference `main.tf` already contains Lab 4's `LOG_LEVEL` → Lab 4 planned no changes | Lab 3 types the snippet; reference documented as "finished state" |
+| 97 | P2 | 2.2 voice | File count, "type it in" guidance, force-unlock reassurance + wrong-ID path, `depends_on` before the idea, deployment-controller why, least-privilege back-link, plan note placement | Fixed |
+| 98 | P3 | 2.2 cost/§9/misc | ECR ongoing cost in kept list; exact command to empty the versioned state bucket; `ACCOUNT_ID` set inside §9; logs storage price; Lab 4 extra address; time 8.5–11 h; `depends_on` the execution-role attachment; forward wording in module comment; `break.sh` "an hour ago" | Fixed |
 
 ## Fix list — 2.1 review (2026-12-13)
 
@@ -358,3 +371,4 @@ Network drill (M1 §1.5), 0.3b error table, M5 fail-a-gate demos, M3 failure inj
 | 2026-12-13 | PR #11 merged (1.4). Module 1.5 written: OIDC provider + `gha-deploy` role (trust: this repo on main, immutable subject with IDs; ECR push-only) in `infra/bootstrap`, IDs step + `publish` job (OIDC, `sha-<12>` tags) in `ci.yml`, policy-simulator boundary lab, trust-policy drift debugging lab; CONTRACT note (main-only trust in 1.5); short qa/voice/cost, fixes #79–#83 | GitHub/AWS docs checked (immutable sub, contexts, id-token, thumbprint, ECR push actions, action inputs); `terraform validate`; moto apply (5 added), trust/policy output, `break.sh` → plan drift → apply; simulator not supported by moto; no real AWS / Actions run | PR; labs replays 1.4–1.5; module 1.6 |
 | 2026-12-13 | PR #12 merged (1.5). Module 1.6 + Phase 1 gate written (`d0ebed5`): `assessments/phase-1-gate.md` (A–D; Gate C P1–P7: published image reports its own `sha-…`, no drift, no keys/state in Git, role boundaries, registry size, account clean incl. all regions), rubric `solutions/assessments/phase-1-exit-gate-key.md`, module labs (version build-arg, ECR pull, evidence, README), ARG-without-ENV debugging lab; short qa/voice/cost, fixes #84–#88 | ARG/ENV behaviour and the debugging lab run with Docker 29.1.3; ci.yml parses; P6 ARN `sed` and ECR-login grep tested on samples; no real AWS / Actions / ECR pull | PR; labs replays 1.4–1.6; human runs; Phase 2 |
 | 2026-12-13 | PR #13 merged (1.6). Module 2.1 written: CLI-only ECS on Fargate in 0.5's no-NAT VPC (`vpc-up.sh --public-only`, `COURSE_PHASE=2`): SG-to-SG rule, log group, execution role, cluster, task definition, `run-task` vs service, ALB + target group + listener, self-healing and scaling, `p2-env.sh` re-entry and `teardown-byhand.sh`; SG-revoked debugging lab; Fargate/ALB prices from the AWS price list; short qa/voice/cost, fixes #89–#92 | moto dry run of every lab command except `run-task` (moto can't run Fargate tasks), debug break + fix, teardown + all confirms; rewritten teardown re-tested; no real AWS | PR; module 2.2 |
+| 2026-12-13 | PR #14 merged (2.1). Module 2.2 written per CONTRACT §1/§2/§4/§5: state bucket in `bootstrap`; `modules/network`, `modules/ecs-service` (ECS controller, `container_env`/`container_secrets`), `envs/dev` with S3 backend + `use_lockfile`; `scripts/teardown.sh` + `check_tags.py`; stale-lock debugging lab; short qa/voice/cost, fixes #93–#98 | `fmt`/`init`/`validate`; moto: state bucket, S3 backend, 23-resource apply, Lab 4 plan, lock + force-unlock, destroy; found and fixed the inactive-task-definition teardown gap; strict `check_tags` re-tested (1/0/2); mock-only plan diffs noted; no real AWS | PR; module 2.3 |
