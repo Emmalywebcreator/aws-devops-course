@@ -34,6 +34,7 @@ aws-devops-platform/
 ├── scripts/
 │   ├── teardown.sh           # ./scripts/teardown.sh <env>  — destroys envs/<env>, then verifies
 │   ├── check_tags.py         # lists tagged resources still present; exit 1 if any
+│   ├── approve.sh            # <env> continue|rollback: answer a paused blue/green deployment (2.6; AWS CLI ≥ 2.34.49)
 │   ├── verify_deploy.sh      # <env> <tag>: wait for stable, exit 0 only if <tag> is running (2.3)
 │   ├── env_is_up.sh          # <env>: prints up=true|false; exit 1 on unexpected errors (2.4)
 │   └── tf_plan.sh            # <env>: plan against live state + live image tag; exit 0/2/1 like -detailed-exitcode (2.4)
@@ -85,9 +86,9 @@ Outputs: `vpc_id`, `public_subnet_ids`.
 ### `modules/ecs-service`
 Inputs: `env`, `image_uri`, `desired_count` (default 1), `cpu` (default 256), `memory` (default 512), `container_env` (map(string), default `{}`), **`container_secrets`** (map(string) of env-var name → Secrets Manager ARN, default `{}`), `vpc_id`, `public_subnet_ids`.
 The task execution role is granted `secretsmanager:GetSecretValue` on **exactly** the ARNs in `container_secrets` (none if empty).
-**Deployment circuit breaker:** `enable = true, rollback = true` (from 2.3). **Deployment controller: `ECS`** (rolling updates in 2.3; **ECS-native blue/green** in 2.6 — closes decision D11). Phase 3 relies on this: `aws ecs update-service --task-definition …` and Terraform task-definition changes must work, which they don't under the CodeDeploy controller.
+**Deployment circuit breaker:** `enable = true, rollback = true` (from 2.3). **Blue/green (from 2.6):** `deployment_configuration.strategy = "BLUE_GREEN"`, bake 5 min, a `PAUSE` hook at `POST_TEST_TRAFFIC_SHIFT` (timeout 15 min → `ROLLBACK`; input `require_approval`, default `true`), deployment alarm `orders-<env>-deploy-5xx` with rollback, second target group `orders-<env>-tg-alt`, test listener `:8080`, infrastructure role `orders-<env>-ecs-infra`. Bringing an env up now ends with `./scripts/approve.sh <env> continue`. `gha-deploy` has `iam:PassRole` on the infrastructure role (to `ecs.amazonaws.com`). **Deployment controller: `ECS`** (rolling updates in 2.3; **ECS-native blue/green** in 2.6 — closes decision D11). Phase 3 relies on this: `aws ecs update-service --task-definition …` and Terraform task-definition changes must work, which they don't under the CodeDeploy controller.
 Creates: cluster `orders-<env>`, service `orders-api`, task family `orders-<env>`, ALB `orders-<env>-alb` (HTTP :80 default; HTTPS optional per M-5), target group `orders-<env>-tg` health-checking `/health`, security groups, log group `/ecs/orders-<env>`, task execution role `orders-<env>-task-exec`, task role `orders-<env>-task`.
-Outputs: `alb_dns_name`, `alb_arn_suffix`, `target_group_arn_suffix`, `cluster_name`, `service_name`, `task_exec_role_name`, `task_role_name`, `log_group_name`.
+Outputs: `alb_dns_name`, `alb_arn_suffix`, `target_group_arn_suffix`, `cluster_name`, `service_name`, `task_exec_role_name`, `task_role_name`, `log_group_name`; from 2.6 also `alternate_target_group_arn_suffix`, `test_url`. **Note for 2.8:** traffic alternates between the two target groups, so a per-target-group alarm must cover both.
 
 ### `modules/monitoring`
 Inputs: `env`, `alb_arn_suffix`, `target_group_arn_suffix`, `alert_email`.
