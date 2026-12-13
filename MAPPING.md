@@ -66,7 +66,7 @@ Legend: **→** where it goes · ⤴ moved to Phase 3 (to be logged in PROGRESS.
 | 1.6 | Phase 1 gate | M1 W6 + **new** gate | `docs/phase-1-evidence.md` |
 | 2.1 | ECS on Fargate by hand (CLI): task vs service, ALB | M1 W3 | `scripts/vpc-up.sh` / `vpc-down.sh` (from 0.5, no-NAT mode); ECS resources torn down same session |
 | 2.2 | Terraform for real: remote state, modules, network + ECS | M2 W1–W2, W4 | `infra/` modules + `envs/dev` |
-| 2.3 | Continuous deployment to ECS + rollback basics | M1 W4 (CD) + M1 W5 | `deploy.yml`, `scripts/ecs_status.py` |
+| 2.3 | Continuous deployment to ECS + rollback basics | M1 W4 (CD) + M1 W5 | `deploy.yml` (guarded `terraform apply` on dev), `infra/bootstrap/deploy-permissions.tf`, ECS circuit breaker, `scripts/verify_deploy.sh`. *Revised 2026-12-13 (user decisions): CI deploys through Terraform only when dev is up; rollback = circuit breaker only; `ecs_status.py` dropped.* |
 | 2.4 | Terraform in CI + drift (HTTPS optional track) | M2 W3 | `terraform.yml` |
 | 2.5 | Safe releases I: versioned, immutable artifacts | M3 W1–W2 | tagging scheme, ECR immutability |
 | 2.6 | Safe releases II: blue/green, approval, auto-rollback | M3 W3–W4 | CodeDeploy (or ECS-native) config, runbook |
