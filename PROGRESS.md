@@ -7,7 +7,7 @@ Source of truth for module rules: [CLAUDE.md](CLAUDE.md) · template: [templates
 
 - **Stage:** Sessions A–C approved; Phase 0 modules 0.0–0.6 all written and reviewed (0.1 `020cf2e`; 0.2–0.5 PR #6; 0.6 drafted + reviewed 2026-12-12 on `feat/module-0.6`). Phase 2 exit contract + Phase 3 modules 3.1–3.5 drafted. Nothing run against AWS by a human yet; every `lastVerified` is null.
 - **Legacy content:** `index.html` (Module 0 + Months 1–6) remains published and unchanged.
-- **Exact next step:** open the PR for `feat/module-2.2`; then session 15 = module 2.3 (continuous deployment + rollback basics: CI deploys `envs/dev` with a new image tag). Still open: labs replays of 1.4–2.2, the human runs of Phases 0–1 (fix list #25), and activating cost-allocation tags (MAPPING M2 W4; deferred to 2.9's cost report).
+- **Exact next step:** reviews of 2.3, then commit + PR `feat/module-2.3`; then session 16 = module 2.4 (Terraform in CI: fmt/validate/plan on PRs + drift; adds the `:pull_request` trust with read-only permissions). Still open: labs replays of 1.4–2.1 and 2.3, the human runs (fix list #25), cost-allocation tags (2.9).
 
 ## Session order (revised 2026-11-17, confirmed)
 
@@ -19,7 +19,7 @@ Source of truth for module rules: [CLAUDE.md](CLAUDE.md) · template: [templates
 | — | **Gate: A, B, C approved** | |
 | 1–6 | Phase 0 modules 0.1 → 0.6 (one session each; labs/cost/qa agents; commit) | 🟦 all written + reviewed; awaiting human run |
 | 7–12 | Phase 1 modules 1.1 → 1.6 (1.4 may run before 1.3; 1.5 needs 1.3 + 1.4) | 🟨 all drafted (2026-12-13): 1.1–1.3 fully reviewed; 1.4–1.6 short qa/voice/cost (labs replays pending) |
-| 13–21 | Phase 2 modules 2.1 → 2.9 (2.4 after 2.2; 2.7 after 2.3) | 🟨 2.1, 2.2 written + reviewed (short qa/voice/cost, 2026-12-13); 2.3 next |
+| 13–21 | Phase 2 modules 2.1 → 2.9 (2.4 after 2.2; 2.7 after 2.3) | 🟨 2.1–2.2 written + reviewed (2.2 labs replay done); 2.3 drafting (2026-12-13) |
 | 22 | Contract reconciliation (Phase 2 output vs `phases/phase-2/CONTRACT.md`) | ⬜ |
 | 23 | Phase 3 fix-up (dangling Phase 1/2 references, re-run qa on 3.1–3.5) | ⬜ |
 | 24 | 3.6 Phase 3 capstone | ⬜ |
@@ -73,8 +73,8 @@ DoD columns: **T** full template · **H** every command run by a human · **C** 
 | 1 | 1.5 CI publishes images to ECR via OIDC (`phases/phase-1/05-ci-publish-ecr`) | M1 W3 (ECR) + W4 (OIDC) | 🟨 | ✅ | | ✅ | ✅ | ✅ | ✅ | ✅ short qa (2026-12-13); labs replay pending | ✅ |
 | 1 | 1.6 Phase 1 gate (`phases/phase-1/06-phase-1-gate`; rules `assessments/phase-1-gate.md`; rubric `solutions/assessments/phase-1-exit-gate-key.md`) | M1 W6 + new | 🟨 | ✅ | | ✅ | ✅ | ✅ | ✅ | ✅ short qa (2026-12-13); labs replay pending | ✅ |
 | 2 | 2.1 ECS on Fargate by hand (`phases/phase-2/01-ecs-fargate-by-hand`) | M1 W3 | 🟨 | ✅ | | ✅ | ✅ | ✅ | ✅ | ✅ short qa (2026-12-13); labs replay pending | ✅ |
-| 2 | 2.2 Terraform for real: remote state, modules, network + ECS (`phases/phase-2/02-terraform-for-real`) | M2 W1–W2, W4 | 🟨 | ✅ | | ✅ | ✅ | ✅ | ✅ | ✅ short qa (2026-12-13); labs replay pending | ✅ |
-| 2 | 2.3 Continuous deployment + rollback basics | M1 W4 (CD) + W5 | ⬜ | | | | | | | | |
+| 2 | 2.2 Terraform for real: remote state, modules, network + ECS (`phases/phase-2/02-terraform-for-real`) | M2 W1–W2, W4 | 🟨 | ✅ | | ✅ | ✅ | ✅ | ✅ | ✅ short qa + labs replay (2026-12-13) | ✅ |
+| 2 | 2.3 Continuous deployment + rollback basics (`phases/phase-2/03-continuous-deployment`) | M1 W4 (CD) + W5 | 🟨 | ✅ | | ✅ | ✅ | ✅ | ✅ | ✅ short qa/voice/cost (2026-12-13) | ✅ |
 | 2 | 2.4 Terraform in CI + drift (HTTPS optional) | M2 W3 | ⬜ | | | | | | | | |
 | 2 | 2.5 Safe releases I: versioned, immutable artifacts | M3 W1–W2 | ⬜ | | | | | | | | |
 | 2 | 2.6 Safe releases II: ECS-native blue/green, approval, rollback | M3 W3–W4 | ⬜ | | | | | | | | |
@@ -185,6 +185,11 @@ Source: short `qa`, `voice`, `cost` on the 2.2 draft, plus the author's moto dry
 | 96 | P2 | 2.2 Lab 3/4 | Reference `main.tf` already contains Lab 4's `LOG_LEVEL` → Lab 4 planned no changes | Lab 3 types the snippet; reference documented as "finished state" |
 | 97 | P2 | 2.2 voice | File count, "type it in" guidance, force-unlock reassurance + wrong-ID path, `depends_on` before the idea, deployment-controller why, least-privilege back-link, plan note placement | Fixed |
 | 98 | P3 | 2.2 cost/§9/misc | ECR ongoing cost in kept list; exact command to empty the versioned state bucket; `ACCOUNT_ID` set inside §9; logs storage price; Lab 4 extra address; time 8.5–11 h; `depends_on` the execution-role attachment; forward wording in module comment; `break.sh` "an hour ago" | Fixed |
+| 99 | P1 | 2.3 qa | `deploy-dev` policy missed `ecr:DescribeImages` (the `aws_ecr_repository` data source lists images) and `iam:ListRoleTags` (role tag refresh) → CI apply would fail on refresh (provider v6.75.0 source) | Both added |
+| 100 | P2 | 2.3 cost | Guard treated a service scaled to 0 as up (merge would restart billing) and any AWS error as "down" (silent skip) | Up = ACTIVE and desiredCount ≥ 1; only ClusterNotFoundException means down, other errors fail the step |
+| 101 | P2 | 2.3 qa | Lab 4 said the FAILED deployment stays in the deployments list; the stable waiter only returns once one deployment is left. Concurrency text implied unlimited queueing (GitHub keeps one pending run) | Lab 4 reads service events; queue behaviour stated |
+| 102 | P2 | 2.3 cost | No stale-lock guidance after a cancelled/timed-out CI apply; merge during teardown; failing-task cost (1-min Fargate minimum); Actions minutes per job; LCU and ongoing-cost lines | Added |
+| 103 | P2 | 2.3 voice | rollout / steady state / pipefail undefined; long CD sentence; privilege escalation and resource-level jargon; Lab 4 reassurance; neutral debugging-lab teammate | Fixed |
 
 ## Fix list — 2.1 review (2026-12-13)
 
@@ -372,3 +377,4 @@ Network drill (M1 §1.5), 0.3b error table, M5 fail-a-gate demos, M3 failure inj
 | 2026-12-13 | PR #12 merged (1.5). Module 1.6 + Phase 1 gate written (`d0ebed5`): `assessments/phase-1-gate.md` (A–D; Gate C P1–P7: published image reports its own `sha-…`, no drift, no keys/state in Git, role boundaries, registry size, account clean incl. all regions), rubric `solutions/assessments/phase-1-exit-gate-key.md`, module labs (version build-arg, ECR pull, evidence, README), ARG-without-ENV debugging lab; short qa/voice/cost, fixes #84–#88 | ARG/ENV behaviour and the debugging lab run with Docker 29.1.3; ci.yml parses; P6 ARN `sed` and ECR-login grep tested on samples; no real AWS / Actions / ECR pull | PR; labs replays 1.4–1.6; human runs; Phase 2 |
 | 2026-12-13 | PR #13 merged (1.6). Module 2.1 written: CLI-only ECS on Fargate in 0.5's no-NAT VPC (`vpc-up.sh --public-only`, `COURSE_PHASE=2`): SG-to-SG rule, log group, execution role, cluster, task definition, `run-task` vs service, ALB + target group + listener, self-healing and scaling, `p2-env.sh` re-entry and `teardown-byhand.sh`; SG-revoked debugging lab; Fargate/ALB prices from the AWS price list; short qa/voice/cost, fixes #89–#92 | moto dry run of every lab command except `run-task` (moto can't run Fargate tasks), debug break + fix, teardown + all confirms; rewritten teardown re-tested; no real AWS | PR; module 2.2 |
 | 2026-12-13 | PR #14 merged (2.1). Module 2.2 written per CONTRACT §1/§2/§4/§5: state bucket in `bootstrap`; `modules/network`, `modules/ecs-service` (ECS controller, `container_env`/`container_secrets`), `envs/dev` with S3 backend + `use_lockfile`; `scripts/teardown.sh` + `check_tags.py`; stale-lock debugging lab; short qa/voice/cost, fixes #93–#98 | `fmt`/`init`/`validate`; moto: state bucket, S3 backend, 23-resource apply, Lab 4 plan, lock + force-unlock, destroy; found and fixed the inactive-task-definition teardown gap; strict `check_tags` re-tested (1/0/2); mock-only plan diffs noted; no real AWS | PR; module 2.3 |
+| 2026-12-13 | PR #15 merged (2.2). 2.2 labs replay done by the author against moto, using code blocks extracted from `module.md` verbatim: Lab 1 bucket; Lab 2 network-only outputs (7 to add, state remote only); Lab 3 typed snippet (16 to add, contract outputs; `LOG_LEVEL` absent until Lab 4); Lab 4 revision 2 with `LOG_LEVEL`; debugging lab lock + force-unlock; Lab 5 teardown (both inactive revisions deleted, exit 0), rebuild, teardown again, git stages no state | moto only | 2.3 |

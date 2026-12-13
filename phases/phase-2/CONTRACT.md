@@ -20,7 +20,7 @@ aws-devops-platform/
 ├── compose.yaml
 ├── .github/workflows/
 │   ├── ci.yml                # on pull_request: pytest + docker build
-│   ├── deploy.yml            # on push to main: build → push ECR sha tag → deploy dev
+│   ├── deploy.yml            # on push to main: build → push ECR sha tag → deploy dev (terraform apply, only if dev is up; 2.3)
 │   └── terraform.yml         # on pull_request: fmt, validate, plan (dev)
 ├── infra/
 │   ├── bootstrap/            # long-lived, see §2 — NOT destroyed by Phase 2 teardown
@@ -81,7 +81,7 @@ Outputs: `vpc_id`, `public_subnet_ids`.
 ### `modules/ecs-service`
 Inputs: `env`, `image_uri`, `desired_count` (default 1), `cpu` (default 256), `memory` (default 512), `container_env` (map(string), default `{}`), **`container_secrets`** (map(string) of env-var name → Secrets Manager ARN, default `{}`), `vpc_id`, `public_subnet_ids`.
 The task execution role is granted `secretsmanager:GetSecretValue` on **exactly** the ARNs in `container_secrets` (none if empty).
-**Deployment controller: `ECS`** (rolling updates in 2.3; **ECS-native blue/green** in 2.6 — closes decision D11). Phase 3 relies on this: `aws ecs update-service --task-definition …` and Terraform task-definition changes must work, which they don't under the CodeDeploy controller.
+**Deployment circuit breaker:** `enable = true, rollback = true` (from 2.3). **Deployment controller: `ECS`** (rolling updates in 2.3; **ECS-native blue/green** in 2.6 — closes decision D11). Phase 3 relies on this: `aws ecs update-service --task-definition …` and Terraform task-definition changes must work, which they don't under the CodeDeploy controller.
 Creates: cluster `orders-<env>`, service `orders-api`, task family `orders-<env>`, ALB `orders-<env>-alb` (HTTP :80 default; HTTPS optional per M-5), target group `orders-<env>-tg` health-checking `/health`, security groups, log group `/ecs/orders-<env>`, task execution role `orders-<env>-task-exec`, task role `orders-<env>-task`.
 Outputs: `alb_dns_name`, `alb_arn_suffix`, `target_group_arn_suffix`, `cluster_name`, `service_name`, `task_exec_role_name`, `task_role_name`, `log_group_name`.
 
