@@ -7,7 +7,7 @@ Source of truth for module rules: [CLAUDE.md](CLAUDE.md) · template: [templates
 
 - **Stage:** Sessions A–C approved; Phase 0 modules 0.0–0.6 all written and reviewed (0.1 `020cf2e`; 0.2–0.5 PR #6; 0.6 drafted + reviewed 2026-12-12 on `feat/module-0.6`). Phase 2 exit contract + Phase 3 modules 3.1–3.5 drafted. Nothing run against AWS by a human yet; every `lastVerified` is null.
 - **Legacy content:** `index.html` (Module 0 + Months 1–6) remains published and unchanged.
-- **Exact next step:** reviews of 2.6, then commit + PR `feat/module-2.6`; then module 2.7 (observability I). Still open: labs replays of 1.4–2.1 and 2.3–2.6; the human runs (fix list #25); cost-allocation tags (2.9); HTTPS track placement; `ORDERS_API_KEY` placement (CONTRACT says 2.6; not added); 2.6's unverifiable items (target-group swap drift after a blue/green deployment, first-deployment pause).
+- **Exact next step:** reviews of 2.7, then commit + PR `feat/module-2.7`; then module 2.8 (alarms, dashboards, incident drill). Still open: labs replays of 1.4–2.1 and 2.3–2.7; the human runs (fix list #25); cost-allocation tags (2.9); HTTPS track placement; `ORDERS_API_KEY` placement; #116 (`validate` for 2.6); 2.6's unverifiable items.
 
 ## Session order (revised 2026-11-17, confirmed)
 
@@ -19,7 +19,7 @@ Source of truth for module rules: [CLAUDE.md](CLAUDE.md) · template: [templates
 | — | **Gate: A, B, C approved** | |
 | 1–6 | Phase 0 modules 0.1 → 0.6 (one session each; labs/cost/qa agents; commit) | 🟦 all written + reviewed; awaiting human run |
 | 7–12 | Phase 1 modules 1.1 → 1.6 (1.4 may run before 1.3; 1.5 needs 1.3 + 1.4) | 🟨 all drafted (2026-12-13): 1.1–1.3 fully reviewed; 1.4–1.6 short qa/voice/cost (labs replays pending) |
-| 13–21 | Phase 2 modules 2.1 → 2.9 (2.4 after 2.2; 2.7 after 2.3) | 🟨 2.1–2.5 written + reviewed (PR #18 merged); 2.6 drafting (2026-12-13) |
+| 13–21 | Phase 2 modules 2.1 → 2.9 (2.4 after 2.2; 2.7 after 2.3) | 🟨 2.1–2.6 written + reviewed (PR #19 merged); 2.7 drafting (2026-12-14) |
 | 22 | Contract reconciliation (Phase 2 output vs `phases/phase-2/CONTRACT.md`) | ⬜ |
 | 23 | Phase 3 fix-up (dangling Phase 1/2 references, re-run qa on 3.1–3.5) | ⬜ |
 | 24 | 3.6 Phase 3 capstone | ⬜ |
@@ -78,7 +78,7 @@ DoD columns: **T** full template · **H** every command run by a human · **C** 
 | 2 | 2.4 Terraform in CI + drift detection (`phases/phase-2/04-terraform-in-ci`) | M2 W3 | 🟨 | ✅ | | ✅ | ✅ | ✅ | ✅ | ✅ short qa/voice/cost (2026-12-13) | ✅ |
 | 2 | 2.5 Safe releases I: versioned, immutable artifacts (`phases/phase-2/05-versioned-immutable-artifacts`) | M3 W1–W2 | 🟨 | ✅ | | ✅ | ✅ | ✅ | ✅ | ✅ short qa/voice/cost (2026-12-13) | ✅ |
 | 2 | 2.6 Safe releases II: blue/green, approval, automatic rollback (`phases/phase-2/06-blue-green-approval-rollback`) | M3 W3–W4 | 🟨 | ✅ | | ✅ | ✅ | ✅ | ✅ | ✅ short qa/voice/cost (2026-12-14) | ✅ |
-| 2 | 2.7 Observability I: logs, metrics, SLOs | M4 W1–W2 | ⬜ | | | | | | | | |
+| 2 | 2.7 Observability I: structured logs, metrics, SLOs (`phases/phase-2/07-logs-metrics-slos`) | M4 W1–W2 | 🟨 | ✅ | | ✅ | ✅ | ✅ | ✅ | ✅ short qa/voice/cost (2026-12-14) | ✅ |
 | 2 | 2.8 Observability II: alarms, dashboards, incident drill | M4 W3–W4 | ⬜ | | | | | | | | |
 | 2 | 2.9 Phase 2 gate | M2 W4 + M6 W2 + new | ⬜ | | | | | | | | |
 | 2 | Phase 2 exit contract (`phases/phase-2/CONTRACT.md`) | derived from MAPPING | 🟨 | n/a | | ✅ | n/a | n/a | ✅ | ✅ (qa B, fixed in 53ddbe7) | n/a |
@@ -203,6 +203,9 @@ Source: short `qa`, `voice`, `cost` on the 2.2 draft, plus the author's moto dry
 | 114 | P3 | 2.6 voice | Dense listener/role/pause sentences; `notBreaching` why; blame wording; author-facing drift note; file list | Fixed |
 | 115 | P3 | 2.4/2.5 solutions | Reference `ecs-service/main.tf` still had log retention 7 (learners set 14 in 2.4 Lab 3) | 14 in both reference trees |
 | 116 | P2 | 2.6 env | `terraform validate` timed out (provider plugin start, 1.9 GB RAM) for both roots; HCL checked by hand against provider v6.75.0 docs by qa | **Open:** run `validate` before or during the human run |
+| 117 | P2 | 2.7 qa | Lab 2 polled Logs Insights with a fixed `sleep 5`; `filter-log-events --output text` with `--query` per page; 5xx "no zeros" and "1–2 min late" claims not in docs; time table 7–8 h vs 7–8.5 h; debugging-lab symptom/log details | Poll until `Complete`; JSON + python count; reworded to the ALB doc; 7–8 h; fixed. **Open:** CloudWatch prices not re-fetched by qa (page unreachable): confirm on the human run |
+| 118 | P2 | 2.7 cost | Actions minutes and deployment counts didn't add up; front-matter vs table; Insights query count; ECR range; §9 alarm + local container checks | Recounted (7 deployments, 40–60 min); fixed |
+| 119 | P3 | 2.7 voice | Statistic/percentile sentence; error-budget working; log level order; shell function; blame wording; "disaster" | Fixed |
 
 ## Fix list — 2.1 review (2026-12-13)
 

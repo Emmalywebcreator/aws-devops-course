@@ -1,0 +1,112 @@
+# Deploy: on every push to main (a merged pull request), publish the image, then roll it out to dev,
+# but only if dev is up. A torn-down dev stays down: deploying never recreates the environment.
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  id-token: write # both jobs get temporary AWS credentials through OIDC (1.5)
+
+# One deploy at a time, and never cancel one halfway: a cancelled terraform apply leaves a stale state lock (2.2).
+concurrency:
+  group: deploy-dev
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: tag
+        run: echo "tag=sha-${GITHUB_SHA::12}" >> "$GITHUB_OUTPUT"
+      - name: Get temporary AWS credentials (OIDC, no keys)
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: us-east-1
+      - name: Log in to ECR
+        id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+      # Tags are immutable (2.5): pushing a tag that exists fails. A re-run for the same commit reuses the image.
+      - name: Already published?
+        id: exists
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          if aws ecr describe-images --repository-name aws-devops-platform --image-ids imageTag="$TAG" >/dev/null 2>err.txt; then
+            echo "yes=true" >> "$GITHUB_OUTPUT"
+            echo "\`$TAG\` is already in ECR (a re-run): not rebuilding." >> "$GITHUB_STEP_SUMMARY"
+          elif grep -q ImageNotFoundException err.txt; then
+            echo "yes=false" >> "$GITHUB_OUTPUT"
+          else
+            cat err.txt; exit 1
+          fi
+      - name: Build and push the image, tagged with the commit
+        if: steps.exists.outputs.yes == 'false'
+        env:
+          IMAGE: ${{ steps.ecr.outputs.registry }}/aws-devops-platform:${{ steps.tag.outputs.tag }}
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          docker build --build-arg APP_VERSION="$TAG" -t "$IMAGE" .
+          docker push "$IMAGE"
+          echo "Pushed \`$IMAGE\`" >> "$GITHUB_STEP_SUMMARY"
+      - name: Record the image digest (the image's real identity)
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          DIGEST="$(aws ecr describe-images --repository-name aws-devops-platform --image-ids imageTag="$TAG" \
+                      --query 'imageDetails[0].imageDigest' --output text)"
+          echo "\`$TAG\` = \`$DIGEST\`" >> "$GITHUB_STEP_SUMMARY"
+
+  deploy:
+    needs: publish
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50 # apply (~5 min) + verify (up to 30 min: approval + bake) + Terraform download
+    env:
+      TAG: ${{ needs.publish.outputs.tag }}
+      AWS_REGION: us-east-1
+    steps:
+      - uses: actions/checkout@v7
+      - name: Get temporary AWS credentials (OIDC, no keys)
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: us-east-1
+      # dev counts as up only if its service is ACTIVE with at least one task wanted (2.3); any other error fails.
+      - name: Is dev up?
+        id: dev
+        run: |
+          ./scripts/env_is_up.sh dev >> "$GITHUB_OUTPUT"
+          grep -q 'up=true' "$GITHUB_OUTPUT" \
+            || echo "dev is down (or scaled to 0): \`$TAG\` was published, nothing was deployed." >> "$GITHUB_STEP_SUMMARY"
+      - uses: hashicorp/setup-terraform@v4
+        if: steps.dev.outputs.up == 'true'
+        with:
+          terraform_version: 1.17.2
+          terraform_wrapper: false
+      - name: Roll out the new image (terraform apply)
+        if: steps.dev.outputs.up == 'true'
+        run: |
+          ACCOUNT_ID="$(aws sts get-caller-identity --query Account --output text)"
+          terraform -chdir=infra/envs/dev init -input=false -backend-config="bucket=tfstate-${ACCOUNT_ID}-us-east-1"
+          terraform -chdir=infra/envs/dev apply -input=false -auto-approve -lock-timeout=10m -var "image_tag=$TAG"
+      - name: Waiting for approval (blue/green, 2.6)
+        if: steps.dev.outputs.up == 'true'
+        run: |
+          TEST_URL="$(terraform -chdir=infra/envs/dev output -raw test_url)"
+          {
+            echo "### \`$TAG\` is on the test port, waiting for a person"
+            echo "1. Test it: \`curl $TEST_URL/version\`"
+            echo "2. Approve: \`./scripts/approve.sh dev continue\` (or \`rollback\`), with your own credentials"
+            echo "3. No decision within 15 minutes = automatic rollback."
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Check the new image is really live
+        if: steps.dev.outputs.up == 'true'
+        shell: bash # explicit "bash" adds -o pipefail: without it, tee's exit code (0) would hide a failed rollout
+        run: ./scripts/verify_deploy.sh dev "$TAG" | tee -a "$GITHUB_STEP_SUMMARY"

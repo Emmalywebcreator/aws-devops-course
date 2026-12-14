@@ -1,0 +1,127 @@
+# Terraform checks.
+# - On a pull request that touches infrastructure: format + validate (no AWS), then a plan of dev that a
+#   reviewer reads before anyone applies. Uses the READ-ONLY gha-plan role.
+# - Every day, and on demand: a drift check. If dev is up, plan it; any difference between code and
+#   AWS turns the run red.
+name: Terraform
+
+on:
+  pull_request:
+    paths:
+      - "infra/**"
+      - "scripts/tf_plan.sh"
+      - "scripts/env_is_up.sh"
+      - ".github/workflows/terraform.yml"
+  schedule:
+    - cron: "17 6 * * *" # 06:17 UTC daily (off the hour: GitHub delays scheduled runs at busy times)
+  workflow_dispatch: # a "Run workflow" button in the Actions tab
+
+permissions:
+  contents: read
+  id-token: write # the plan and drift jobs get temporary AWS credentials through OIDC
+
+# Never cancel a run that may hold the state lock (2.2's stale lock).
+concurrency:
+  group: terraform-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: us-east-1
+
+jobs:
+  static:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      TF_PLUGIN_CACHE_DIR: ${{ github.workspace }}/.tf-plugin-cache # download the AWS provider once, not per folder
+    steps:
+      - uses: actions/checkout@v7
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: 1.17.2
+          terraform_wrapper: false
+      - name: Format check (terraform fmt)
+        run: terraform fmt -check -recursive -diff infra
+      - name: Validate every root (no AWS, no state)
+        run: |
+          mkdir -p "$TF_PLUGIN_CACHE_DIR"
+          for root in infra/bootstrap infra/envs/dev; do
+            echo "== $root"
+            terraform -chdir="$root" init -input=false -backend=false
+            terraform -chdir="$root" validate
+          done
+
+  plan:
+    needs: static
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: 1.17.2
+          terraform_wrapper: false
+      - name: Get temporary AWS credentials (OIDC, read-only role)
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ secrets.AWS_PLAN_ROLE_ARN }}
+          aws-region: us-east-1
+      - name: Is dev up?
+        id: dev
+        run: ./scripts/env_is_up.sh dev >> "$GITHUB_OUTPUT"
+      - name: terraform plan (dev)
+        shell: bash
+        env:
+          UP: ${{ steps.dev.outputs.up }}
+        run: |
+          rc=0; ./scripts/tf_plan.sh dev > plan.txt 2>&1 || rc=$?
+          cat plan.txt
+          {
+            echo "### terraform plan: dev"
+            [ "$UP" = "true" ] || echo "dev is down, so this plan shows a full build. Read it for what your change adds."
+            case "$rc" in
+              0) echo "**No changes.**" ;;
+              2) echo "**Changes:** read every line before approving." ;;
+              *) echo "**The plan failed** (exit $rc): see the log." ;;
+            esac
+            echo '```text'; tail -c 60000 plan.txt; echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          [ "$rc" -eq 0 ] || [ "$rc" -eq 2 ]   # changes are what a PR is for; only an error fails the job
+
+  drift:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: Get temporary AWS credentials (OIDC, read-only role)
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ secrets.AWS_PLAN_ROLE_ARN }}
+          aws-region: us-east-1
+      - name: Is dev up?
+        id: dev
+        run: |
+          ./scripts/env_is_up.sh dev >> "$GITHUB_OUTPUT"
+          grep -q 'up=true' "$GITHUB_OUTPUT" || echo "dev is down: nothing to check for drift." >> "$GITHUB_STEP_SUMMARY"
+      - uses: hashicorp/setup-terraform@v4
+        if: steps.dev.outputs.up == 'true'
+        with:
+          terraform_version: 1.17.2
+          terraform_wrapper: false
+      - name: Drift check (terraform plan; any change = drift)
+        if: steps.dev.outputs.up == 'true'
+        shell: bash
+        run: |
+          rc=0; ./scripts/tf_plan.sh dev > plan.txt 2>&1 || rc=$?
+          cat plan.txt
+          {
+            case "$rc" in
+              0) echo "### No drift: dev matches the code on main." ;;
+              2) echo "### Drift: dev differs from the code on main"; echo '```text'; tail -c 60000 plan.txt; echo '```' ;;
+              *) echo "### The drift check failed (exit $rc): see the log." ;;
+            esac
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$rc"   # 0 = green; 2 (drift) or 1 (error) = red
