@@ -93,12 +93,13 @@ Creates: cluster `orders-<env>`, service `orders-api`, task family `orders-<env>
 Outputs: `alb_dns_name`, `alb_arn_suffix`, `target_group_arn_suffix`, `cluster_name`, `service_name`, `task_exec_role_name`, `task_role_name`, `log_group_name`; from 2.6 also `alternate_target_group_arn_suffix`, `test_url`. **Note for 2.8:** traffic alternates between the two target groups, so a per-target-group alarm must cover both.
 
 ### `modules/monitoring`
-Inputs: `env`, `alb_arn_suffix`, `target_group_arn_suffix`, `alert_email`.
-Creates: SNS topic `orders-<env>-alerts` (+ email subscription), **two** alarms (ALB 5xx, target health), one dashboard `orders-<env>`.
-Outputs: `alerts_topic_arn`.
+*(Built in 2.8, 2026-12-15: inputs extended for blue/green and the dashboard's log table.)*
+Inputs: `env`, `alb_arn_suffix`, `target_group_arn_suffix`, `alternate_target_group_arn_suffix`, `log_group_name`, `alert_email` (sensitive; must look like an email address).
+Creates: SNS topic `orders-<env>-alerts` (+ email subscription, confirmed by a person), **two** alarms, both with alarm and OK actions to the topic: `orders-<env>-5xx` (metric math: Target 5xx + ELB 5xx ≥ 5/min, 2 of 3 minutes) and `orders-<env>-no-healthy-targets` (metric math: `HealthyHostCount` summed over **both** target groups < 1, 2 of 3 minutes, missing data breaching, 10-minute warm-up); one dashboard `orders-<env>` (alarms, requests + 5xx, p95 latency, healthy tasks per target group, latest `ERROR` log lines). Dashboards can't be tagged: `teardown.sh` checks it by name.
+Outputs: `alerts_topic_arn`, `alarm_names`, `dashboard_name`.
 
 ### `envs/dev`
-Calls the three modules with `env = "dev"`. Variable `image_tag` (required). Outputs re-export all module outputs above **plus `image_tag`** (the tag currently deployed).
+Calls the three modules with `env = "dev"`. Variables `image_tag` (required) and **`alert_email`** (required, sensitive, from 2.8): set locally as `TF_VAR_alert_email`, in CI from the repository secret **`ALERT_EMAIL`** (`TF_VAR_alert_email` at job level in `deploy.yml`'s `deploy` job and `terraform.yml`'s `plan` and `drift` jobs). `tf_plan.sh` exits 1 if it's unset; `teardown.sh` uses a placeholder. The shared `terraform_read_actions` list gains `cloudwatch:GetDashboard`, `sns:GetTopicAttributes`, `sns:ListTagsForResource`, `sns:GetSubscriptionAttributes` (2.8). Outputs re-export all module outputs above **plus `image_tag`** (the tag currently deployed).
 
 ## 5. Bring-up and teardown commands Phase 3 uses
 
@@ -124,7 +125,7 @@ Region `us-east-1`, on-demand, author's figures as of 2026-11-17, **not yet chec
 | Fargate task 0.25 vCPU / 0.5 GB | USD 0.04048/vCPU-h, USD 0.004445/GB-h | 0.0123 |
 | 3 public IPv4 (2 ALB, 1 task) | USD 0.005/h each | 0.015 |
 | **Running env** | | **≈ USD 0.050–0.058/h → USD 1.20–1.39/day** |
-| Monitoring module: 1 dashboard + 2 alarms | dashboard USD 3/month (first 3 free); alarm metric USD 0.10/month (first 10 free) | with free tier: 0 · without: USD 3.20/month ≈ **USD 0.11/day** |
+| Monitoring module: 1 dashboard + 2 alarms (4 alarm metrics: each alarm sums two) | dashboard USD 3/month, prorated by the hour (first 3 free; pricing-page figure, to re-confirm); alarm metric USD 0.10/month (first 10 free; AWS price list 2026-12-15) | with free tier: 0 · without: USD 3.40/month ≈ **USD 0.11/day** |
 | CloudWatch Logs ingestion | USD 0.50/GB (first 5 GB/month free) | lab traffic: < 10 MB/day ≈ 0 |
 
-Phase 3 modules use **USD 0.055/h (USD 1.32/day)** as the per-env figure and add the monitoring line when they state "no free tier".
+Phase 3 modules use **USD 0.055/h (USD 1.32/day)** as the per-env figure (the top of the range above, as headroom; Phase 2 modules use ≈ USD 0.050/h. 2.8's skip-teardown USD 1.32/day is 0.050/h plus its alarms and dashboard, not this figure) and add the monitoring line when they state "no free tier".
