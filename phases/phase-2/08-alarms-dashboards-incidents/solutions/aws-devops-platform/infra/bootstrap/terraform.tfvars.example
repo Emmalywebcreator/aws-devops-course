@@ -1,0 +1,4 @@
+# Copy to terraform.tfvars and fill in. These are public identifiers, not secrets.
+github_owner    = "<your-github-username>"
+github_owner_id = "<owner_id printed by CI>"
+github_repo_id  = "<repo_id printed by CI>"

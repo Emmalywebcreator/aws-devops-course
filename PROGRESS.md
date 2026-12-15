@@ -7,7 +7,7 @@ Source of truth for module rules: [CLAUDE.md](CLAUDE.md) · template: [templates
 
 - **Stage:** Sessions A–C approved; Phase 0 modules 0.0–0.6 all written and reviewed (0.1 `020cf2e`; 0.2–0.5 PR #6; 0.6 drafted + reviewed 2026-12-12 on `feat/module-0.6`). Phase 2 exit contract + Phase 3 modules 3.1–3.5 drafted. Nothing run against AWS by a human yet; every `lastVerified` is null.
 - **Legacy content:** `index.html` (Module 0 + Months 1–6) remains published and unchanged.
-- **Exact next step:** reviews of 2.7, then commit + PR `feat/module-2.7`; then module 2.8 (alarms, dashboards, incident drill). Still open: labs replays of 1.4–2.1 and 2.3–2.7; the human runs (fix list #25); cost-allocation tags (2.9); HTTPS track placement; `ORDERS_API_KEY` placement; #116 (`validate` for 2.6); 2.6's unverifiable items.
+- **Exact next step:** commit + PR `feat/module-2.8`; then module 2.9 (Phase 2 gate: cost report, ADRs, evidence). Still open: labs replays of 1.4–2.1 and 2.3–2.8; the human runs (fix list #25); cost-allocation tags (2.9); HTTPS track placement; `ORDERS_API_KEY` placement; #116 (`validate` for `infra/bootstrap`); 2.6's unverifiable items; 2.8's runtime items (#120).
 
 ## Session order (revised 2026-11-17, confirmed)
 
@@ -19,7 +19,7 @@ Source of truth for module rules: [CLAUDE.md](CLAUDE.md) · template: [templates
 | — | **Gate: A, B, C approved** | |
 | 1–6 | Phase 0 modules 0.1 → 0.6 (one session each; labs/cost/qa agents; commit) | 🟦 all written + reviewed; awaiting human run |
 | 7–12 | Phase 1 modules 1.1 → 1.6 (1.4 may run before 1.3; 1.5 needs 1.3 + 1.4) | 🟨 all drafted (2026-12-13): 1.1–1.3 fully reviewed; 1.4–1.6 short qa/voice/cost (labs replays pending) |
-| 13–21 | Phase 2 modules 2.1 → 2.9 (2.4 after 2.2; 2.7 after 2.3) | 🟨 2.1–2.6 written + reviewed (PR #19 merged); 2.7 drafting (2026-12-14) |
+| 13–21 | Phase 2 modules 2.1 → 2.9 (2.4 after 2.2; 2.7 after 2.3) | 🟨 2.1–2.7 written + reviewed (PR #20 merged); 2.8 written + reviewed (2026-12-15) |
 | 22 | Contract reconciliation (Phase 2 output vs `phases/phase-2/CONTRACT.md`) | ⬜ |
 | 23 | Phase 3 fix-up (dangling Phase 1/2 references, re-run qa on 3.1–3.5) | ⬜ |
 | 24 | 3.6 Phase 3 capstone | ⬜ |
@@ -79,7 +79,7 @@ DoD columns: **T** full template · **H** every command run by a human · **C** 
 | 2 | 2.5 Safe releases I: versioned, immutable artifacts (`phases/phase-2/05-versioned-immutable-artifacts`) | M3 W1–W2 | 🟨 | ✅ | | ✅ | ✅ | ✅ | ✅ | ✅ short qa/voice/cost (2026-12-13) | ✅ |
 | 2 | 2.6 Safe releases II: blue/green, approval, automatic rollback (`phases/phase-2/06-blue-green-approval-rollback`) | M3 W3–W4 | 🟨 | ✅ | | ✅ | ✅ | ✅ | ✅ | ✅ short qa/voice/cost (2026-12-14) | ✅ |
 | 2 | 2.7 Observability I: structured logs, metrics, SLOs (`phases/phase-2/07-logs-metrics-slos`) | M4 W1–W2 | 🟨 | ✅ | | ✅ | ✅ | ✅ | ✅ | ✅ short qa/voice/cost (2026-12-14) | ✅ |
-| 2 | 2.8 Observability II: alarms, dashboards, incident drill | M4 W3–W4 | ⬜ | | | | | | | | |
+| 2 | 2.8 Observability II: alarms, dashboards, incident drill (`phases/phase-2/08-alarms-dashboards-incidents`) | M4 W3–W4 | 🟨 | ✅ | | ✅ | ✅ | ✅ | ✅ | ✅ short qa/voice/cost (2026-12-15) | ✅ |
 | 2 | 2.9 Phase 2 gate | M2 W4 + M6 W2 + new | ⬜ | | | | | | | | |
 | 2 | Phase 2 exit contract (`phases/phase-2/CONTRACT.md`) | derived from MAPPING | 🟨 | n/a | | ✅ | n/a | n/a | ✅ | ✅ (qa B, fixed in 53ddbe7) | n/a |
 | 3 | 3.1 Multi-env Terraform (`phases/phase-3/01-multi-env-terraform`) | Month 2 W2–W3 (part) | 🟨 | ✅ | | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
@@ -202,10 +202,13 @@ Source: short `qa`, `voice`, `cost` on the 2.2 draft, plus the author's moto dry
 | 113 | P2 | 2.6 qa | Lab 4b traffic window vs ALB metric delay; clearing apply while alarm still ALARM; UI-as-of dates; `amazon-ecr-login` pin; break.sh order wording | 3.5 min of traffic; wait for OK; fixed |
 | 114 | P3 | 2.6 voice | Dense listener/role/pause sentences; `notBreaching` why; blame wording; author-facing drift note; file list | Fixed |
 | 115 | P3 | 2.4/2.5 solutions | Reference `ecs-service/main.tf` still had log retention 7 (learners set 14 in 2.4 Lab 3) | 14 in both reference trees |
-| 116 | P2 | 2.6 env | `terraform validate` timed out (provider plugin start, 1.9 GB RAM) for both roots; HCL checked by hand against provider v6.75.0 docs by qa | **Open:** run `validate` before or during the human run |
+| 116 | P2 | 2.6 env | `terraform validate` timed out (provider plugin start, 1.9 GB RAM) for both roots; HCL checked by hand against provider v6.75.0 docs by qa | 2026-12-15: `validate` passes on `infra/envs/dev` (incl. 2.6's ecs-service). **Open:** `infra/bootstrap` |
 | 117 | P2 | 2.7 qa | Lab 2 polled Logs Insights with a fixed `sleep 5`; `filter-log-events --output text` with `--query` per page; 5xx "no zeros" and "1–2 min late" claims not in docs; time table 7–8 h vs 7–8.5 h; debugging-lab symptom/log details | Poll until `Complete`; JSON + python count; reworded to the ALB doc; 7–8 h; fixed. **Open:** CloudWatch prices not re-fetched by qa (page unreachable): confirm on the human run |
 | 118 | P2 | 2.7 cost | Actions minutes and deployment counts didn't add up; front-matter vs table; Insights query count; ECR range; §9 alarm + local container checks | Recounted (7 deployments, 40–60 min); fixed |
 | 119 | P3 | 2.7 voice | Statistic/percentile sentence; error-budget working; log level order; shell function; blame wording; "disaster" | Fixed |
+| 120 | P1 | 2.8 qa | Lab 1 kept `envs/dev`'s `alarm_names` output before the module had it (plan fails); health-check thresholds were the ELB API's (2/5), not Terraform's (3/3); warm-up would end early (FILL fills the window), so add `only_start_evaluating_after_warm_up_period_ends`; debugging break also changed the dashboard; Lab 1's grep hid `(sensitive value)`; time 6–7 h vs table | All fixed; dashboard now uses the variables directly (only the alarm breaks). **Open (human run):** alarm timings, whether `orders-dev-5xx` fires in the drill, email subject/history text, dashboard rendering |
+| 121 | P2 | 2.8 cost | Dev uptime 4–5 h vs the 5.25–6.25 h of labs; dashboard/SNS prices credited to the price list (not in the data read); Actions minutes range; exact-name teardown checks; subscription check; dashboard refresh and replaced-task notes | 5–6.5 h, ≈ USD 0.35–0.40; sources stated per price; 50–70 min; fixed. **Open:** dashboard USD 3/month and SNS email price to re-confirm |
+| 122 | P3 | 2.8 voice | "step" vs "question" in the runbook; blame-leaning "who changed it"; host/target/task terms; "page" jargon; dense sentences; annotated alarm example instead of bullets; TF_VAR why-before-how | Fixed |
 
 ## Fix list — 2.1 review (2026-12-13)
 
@@ -394,3 +397,4 @@ Network drill (M1 §1.5), 0.3b error table, M5 fail-a-gate demos, M3 failure inj
 | 2026-12-13 | PR #13 merged (1.6). Module 2.1 written: CLI-only ECS on Fargate in 0.5's no-NAT VPC (`vpc-up.sh --public-only`, `COURSE_PHASE=2`): SG-to-SG rule, log group, execution role, cluster, task definition, `run-task` vs service, ALB + target group + listener, self-healing and scaling, `p2-env.sh` re-entry and `teardown-byhand.sh`; SG-revoked debugging lab; Fargate/ALB prices from the AWS price list; short qa/voice/cost, fixes #89–#92 | moto dry run of every lab command except `run-task` (moto can't run Fargate tasks), debug break + fix, teardown + all confirms; rewritten teardown re-tested; no real AWS | PR; module 2.2 |
 | 2026-12-13 | PR #14 merged (2.1). Module 2.2 written per CONTRACT §1/§2/§4/§5: state bucket in `bootstrap`; `modules/network`, `modules/ecs-service` (ECS controller, `container_env`/`container_secrets`), `envs/dev` with S3 backend + `use_lockfile`; `scripts/teardown.sh` + `check_tags.py`; stale-lock debugging lab; short qa/voice/cost, fixes #93–#98 | `fmt`/`init`/`validate`; moto: state bucket, S3 backend, 23-resource apply, Lab 4 plan, lock + force-unlock, destroy; found and fixed the inactive-task-definition teardown gap; strict `check_tags` re-tested (1/0/2); mock-only plan diffs noted; no real AWS | PR; module 2.3 |
 | 2026-12-13 | PR #15 merged (2.2). 2.2 labs replay done by the author against moto, using code blocks extracted from `module.md` verbatim: Lab 1 bucket; Lab 2 network-only outputs (7 to add, state remote only); Lab 3 typed snippet (16 to add, contract outputs; `LOG_LEVEL` absent until Lab 4); Lab 4 revision 2 with `LOG_LEVEL`; debugging lab lock + force-unlock; Lab 5 teardown (both inactive revisions deleted, exit 0), rebuild, teardown again, git stages no state | moto only | 2.3 |
+| 2026-12-15 | PR #20 merged (2.7). Module 2.8 written (user decision: incident drill = a hand-deleted security group rule, found as drift): `modules/monitoring` (SNS topic + email, `orders-dev-5xx` Target+ELB 5xx, `orders-dev-no-healthy-targets` over both target groups with warm-up, dashboard), `alert_email` via `TF_VAR_alert_email` / `ALERT_EMAIL` secret, 4 read actions, `tf_plan.sh` / `teardown.sh` updates, runbook alarm sections + blameless incident template; CONTRACT §4/§6 and 3.1's monitoring cost (4 alarm metrics) updated; qa/cost/voice reviews, fixes #120–#122 | `fmt` + `validate` (envs/dev) pass; mock-provider `terraform test` of the module (names, both target groups, widgets, email validation); both `break.sh` against moto; alarm/Logs/Insights prices from the AWS price list; no real AWS or GitHub | Commit + PR; 2.9 |

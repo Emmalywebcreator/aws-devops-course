@@ -5,7 +5,7 @@ title: "Multi-environment Terraform"
 goal: "Run `dev` and `staging` from the same Terraform modules with fully separate state, promote one exact image from dev to staging, and keep `prod` as a reviewed plan \u2014 then prove a change to one environment can't silently hit another."
 timeEstimate: "5-7h"
 costEstimate: "<$0.80"
-costAssumptions: "us-east-1, on-demand, no free tier assumed, author's unit prices as of 2026-11-17 (not yet checked against AWS pricing pages); if you skip teardown \u2248 $2.85/day"
+costAssumptions: "us-east-1, on-demand, no free tier assumed, author's unit prices as of 2026-11-17 (not yet checked against AWS pricing pages); if you skip teardown \u2248 $2.87/day"
 lastVerified: null
 prerequisites: ["0.6", "2.9"]
 hasDebuggingLab: true
@@ -44,13 +44,13 @@ Run `dev` and `staging` from the same Terraform modules with fully separate stat
 | `dev` env (ALB + 1 Fargate task 0.25 vCPU/0.5 GB + 3 public IPv4) | yes | ≈ USD 0.055/hour (Phase 2 contract §6) | ≤ 7 h | ≤ USD 0.39 |
 | `staging` env (same shape) | yes | ≈ USD 0.055/hour | ≤ 5 h | ≤ USD 0.28 |
 | `prod` env | — | **never applied** in this module (plan only) | 0 | USD 0 |
-| Monitoring per env (1 dashboard + 2 alarms, Phase 2 contract §6) | yes, monthly | USD 3/month dashboard + USD 0.10/month per alarm metric; **free tier not assumed** | 2 envs | ≈ USD 0.21/day while both exist |
+| Monitoring per env (1 dashboard + 2 alarms with 4 alarm metrics, Phase 2 contract §6) | yes, monthly | USD 3/month dashboard + USD 0.10/month per alarm metric; **free tier not assumed** | 2 envs | ≈ USD 0.23/day while both exist |
 | S3 state + ECR storage (bootstrap, kept) | yes | ≈ USD 0.15/month (Phase 2 contract §2) | existing | ≈ USD 0.01 |
 | GitHub Actions minutes | — | free for public repos / within free minutes for private | ~10 min | USD 0 |
 
 - **Pricing assumptions:** Region `us-east-1`; on-demand; no free tier; per-env figure from the Phase 2 contract §6 (author's figures as of 2026-11-17), **not yet checked** against https://aws.amazon.com/fargate/pricing/, https://aws.amazon.com/elasticloadbalancing/pricing/, https://aws.amazon.com/vpc/pricing/, https://aws.amazon.com/cloudwatch/pricing/.
 - **Total if you follow teardown:** under **USD 0.80**.
-- **If you skip teardown: ≈ USD 2.85/day** (dev + staging: 2 × 0.055 × 24 = 2.64, plus 2 × USD 3.20/month monitoring ÷ 30 = 0.21). With the CloudWatch free tier covering dashboards/alarms: ≈ USD 2.64/day.
+- **If you skip teardown: ≈ USD 2.87/day** (dev + staging: 2 × 0.055 × 24 = 2.64, plus 2 × USD 3.40/month monitoring ÷ 30 = 0.23). With the CloudWatch free tier covering dashboards/alarms: ≈ USD 2.64/day.
 
 ## 5. Concepts
 
