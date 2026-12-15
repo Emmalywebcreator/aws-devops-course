@@ -34,6 +34,8 @@ aws-devops-platform/
 ├── scripts/
 │   ├── teardown.sh           # ./scripts/teardown.sh <env>  — destroys envs/<env>, then verifies
 │   ├── check_tags.py         # lists tagged resources still present; exit 1 if any
+│   ├── sli.sh                # <env> [minutes]: availability + latency SLIs for /orders from Logs Insights vs docs/slo.md (2.7)
+│   ├── traffic.sh            # <base-url> <seconds>: ~1 req/s to /orders with X-Request-Id (2.7)
 │   ├── approve.sh            # <env> continue|rollback: answer a paused blue/green deployment (2.6; AWS CLI ≥ 2.34.49)
 │   ├── verify_deploy.sh      # <env> <tag>: wait for stable, exit 0 only if <tag> is running (2.3)
 │   ├── env_is_up.sh          # <env>: prints up=true|false; exit 1 on unexpected errors (2.4)
