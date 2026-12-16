@@ -15,7 +15,7 @@ Never assume a learner knows: Linux permissions, subnetting, IAM semantics, cost
 - Phase 1 — Foundations: Docker, Git-based CI, IaC intro.
 - Phase 2 — Core DevOps: Terraform, ECS, blue/green + rollback, observability.
 - Phase 3 — Pro breadth: Kubernetes/EKS, Ansible, DevSecOps, multi-env.
-A module may reference earlier modules but NEVER later ones.
+A module may reference earlier modules but NEVER later ones. Generic signposts that name no later module or its content ("later phases build on this") are allowed (D6, 2026-12-16).
 
 ## Required module template — every module MUST have all sections
 1. **Goal** (one sentence)
@@ -44,7 +44,7 @@ A module may reference earlier modules but NEVER later ones.
   GitHub Action versions (`@v4`, not `@main`), Python deps.
 - Never hardcode account IDs, ARNs, or credentials. Use variables, `aws sts get-caller-identity`,
   or environment lookups.
-- Default region must be stated explicitly in every lab.
+- Default region must be stated explicitly in every lab. The course region is `us-east-1`, not parameterized; use another region only on purpose (a debugging lab, an all-region sweep) and say so (D4, 2026-12-16).
 - Every resource-creating lab ships with a teardown command and a cost note.
 - Console instructions must say "UI as of <date>" — console changes often; prefer CLI/CLI-first.
 - No lab may leave a NAT Gateway, idle EC2, or ECS service running by default.

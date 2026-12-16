@@ -171,7 +171,24 @@ export default function (eleventyConfig) {
 
   // ---- filters ----
   eleventyConfig.addFilter("navModules", (modules, phase) => (modules || []).filter((m) => m.phase === phase && m.inNav));
+  // D8 (2026-12-16): course length comes from the modules' own timeEstimate, never a hand-written week count.
+  eleventyConfig.addFilter("hours", (modules) => {
+    let lo = 0, hi = 0;
+    for (const m of modules || []) {
+      const t = typeof m.timeEstimate === "string" && m.timeEstimate.match(/^(\d+(?:\.\d+)?)(?:-(\d+(?:\.\d+)?))?h$/);
+      if (!t) continue;
+      lo += Number(t[1]); hi += Number(t[2] ?? t[1]);
+    }
+    return { lo, hi, text: lo === hi ? `${lo} h` : `${lo}–${hi} h` };
+  });
+  eleventyConfig.addFilter("weeksAt", (h, perWeek) => `${Math.ceil(h.lo / perWeek)}–${Math.ceil(h.hi / perWeek)}`);
   eleventyConfig.addFilter("hiddenCount", (modules, phase) => (modules || []).filter((m) => m.phase === phase && !m.inNav).length);
+  // Previous/next module in course order (only modules in the navigation); gates are ordinary modules here.
+  eleventyConfig.addFilter("neighbours", (modules, id) => {
+    const nav = (modules || []).filter((m) => m.inNav);
+    const i = nav.findIndex((m) => m.id === id);
+    return i < 0 ? {} : { prev: nav[i - 1] || null, next: nav[i + 1] || null };
+  });
   eleventyConfig.addFilter("moduleFor", (modules, inputPath) => (modules || []).find((m) => m.file === rel(inputPath)));
   eleventyConfig.addFilter("json", (v) => JSON.stringify(v ?? null).replace(/</g, "\\u003c"));
   eleventyConfig.addFilter("labsUrl", (dir, repo) => (dir && repo?.treeUrl ? `${repo.treeUrl}/${dir}` : null));

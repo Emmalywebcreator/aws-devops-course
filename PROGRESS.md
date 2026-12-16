@@ -7,7 +7,7 @@ Source of truth for module rules: [CLAUDE.md](CLAUDE.md) · template: [templates
 
 - **Stage:** Sessions A–C approved; Phase 0 modules 0.0–0.6 all written and reviewed (0.1 `020cf2e`; 0.2–0.5 PR #6; 0.6 drafted + reviewed 2026-12-12 on `feat/module-0.6`). Phase 2 exit contract + Phase 3 modules 3.1–3.5 drafted. Nothing run against AWS by a human yet; every `lastVerified` is null.
 - **Legacy content:** `index.html` (Module 0 + Months 1–6) remains published and unchanged.
-- **Exact next step:** commit + PR `chore/phase-3-fixup` (#24, if not merged) and `feat/module-3.6` (session 24, done 2026-12-16). Every planned module is now drafted. What's left is human work: run every module end to end (fix list #25) and set `lastVerified`; labs replays of 1.4–2.1, 2.3–2.9 and 3.1–3.6; then close the open runtime items (#116, #120, #123, #124's learner note, #125, #126).
+- **Exact next step:** commit + PR `chore/decisions-and-trackers` (session 25). Then the human runs: 0.0 first, then each phase in order (fix list #25), setting `lastVerified` as each passes; a browser and mobile review of the deployed site (`CURRICULUM_INTEGRATION_CHECKLIST.md` open items). Still open: #116, #120, #123–#126.
 
 ## Session order (revised 2026-11-17, confirmed)
 
@@ -33,7 +33,7 @@ Source of truth for module rules: [CLAUDE.md](CLAUDE.md) · template: [templates
 - [x] `templates/module.md` (10 required sections)
 - [x] `/assessments/`, `/phases/phase-0` … `phase-3` (empty, `.gitkeep`)
 - [x] Subagents: `.claude/agents/labs.md`, `cost.md`, `qa.md`, `voice.md`
-- [x] `/site/` build/publish path decided: Eleventy on Vercel (`f015838`, CLAUDE.md). README/`deploy.ps1` still to be aligned.
+- [x] `/site/` build/publish path decided: Eleventy on Vercel (`f015838`, CLAUDE.md). README and `deploy.ps1` aligned (checked 2026-12-16); the legacy page is archived at `/legacy/` with a banner.
 
 ## Open decisions
 
@@ -42,11 +42,11 @@ Source of truth for module rules: [CLAUDE.md](CLAUDE.md) · template: [templates
 | D1 | Map legacy units to phases | Phase 0 = spec modules 0.0–0.6; Phase 1–2 per MAPPING.md (M-1…M-8) | **decided 2026-11-17** (MAPPING.md approved) |
 | D2 | Where multi-env lives | Phase 3 (module 3.1); single `dev` env through Phase 2 (M-3) | **decided 2026-11-17** |
 | D3 | Ansible | Phase 3 module 3.5 (EC2 hosts + systemd, dynamic inventory) | **decided 2026-11-17** |
-| D4 | Region policy | One parameterized region, or drop the `eu-west-1` option (AUDIT §1.8) | open |
+| D4 | Region policy | One parameterized region, or drop the `eu-west-1` option (AUDIT §1.8) | **decided 2026-12-16:** `us-east-1` for every lab, no parameterization. Another region only on purpose and stated (0.0's debugging lab, 2.9's debugging lab, all-region sweeps). Recorded in CLAUDE.md |
 | D5 | Domain requirement | HTTPS/domain = optional track; default HTTP on ALB DNS name (M-5) | **decided 2026-11-17** |
-| D6 | Signposting forward refs | Allowed as navigation, or banned entirely? (AUDIT §4.3) | open |
+| D6 | Signposting forward refs | Allowed as navigation, or banned entirely? (AUDIT §4.3) | **decided 2026-12-16:** the ban stays. Only generic signposts that name no later module or its content ("later phases build on this"). Recorded in CLAUDE.md |
 | D7 | Answer keys location | `/solutions/assessments/` + per-module `solutions/`, not linked from nav | **decided 2026-11-17** |
-| D8 | Course length | README "28-week" vs phase-gated structure | open |
+| D8 | Course length | README "28-week" vs phase-gated structure | **decided 2026-12-16:** no fixed week count. The home page shows hours per phase and in total, computed from each module's `timeEstimate` (188.5–246.5 h, 28 modules), with paces (≈ 19–25 weeks at 10 h/week, 32–42 at 6 h/week). The "28 weeks" survives only in the archived legacy page |
 | D9 | Phase 3 written before Phase 2 | Phase 3 targets `phases/phase-2/CONTRACT.md`; Phase 2 rewrite must satisfy it or update both together | **decided 2026-11-17** |
 | D10 | Workstation/WSL setup | First lab of 0.1 (MAPPING B-2) | **decided 2026-11-17** |
 | D11 | Blue/green mechanism (2.6) | ECS-native blue/green; deployment controller `ECS` (Phase 2 contract §4) | **decided 2026-11-17** |
@@ -320,62 +320,61 @@ Source: `qa`, `cost`, `labs`, `voice` on the 0.6 draft, 2026-12-12. All applied 
 
 **Open after this pass (needs the human run):** the real `DependencyViolation` timing (the mock can't show it), `network-interface` tag on real AWS, AL2023 console output showing user-data `set -x` lines, CloudShell exit code 28, tagging-API lag after delete, `DynamicUser` on AL2023.
 
-## Backlog from AUDIT.md
+## Backlog from AUDIT.md (reconciled 2026-12-16)
+
+The audit was written against the legacy single-page course. The rewrite (0.0–3.6) closed most of it. Each item now says where it was closed; **open** items need a human run.
 
 ### P1 — Learner level and hard blockers (AUDIT §5 🔴)
-- [ ] B1 Remove the Solutions Architect assumption; target no-AWS learner
-- [ ] B2 Add AWS account creation lesson
-- [ ] B7 Identity Center step-by-step; explain root / IAM / permission sets
-- [ ] B8 Teach `aws configure sso` prompts and `aws sso login`
-- [ ] B10 Install `jq` before first use
-- [ ] B11 VPC, subnets, AZs, CIDR, public vs private — before Month 1 AWS build
-- [ ] B13 IAM policy semantics + evaluation logic, with doc citations
-- [ ] B15 Every lab run against a real account once
+- [x] B1 Target the no-AWS learner, not a Solutions Architect: CLAUDE.md "Target learner"; no module assumes it (grep: 0); the legacy page is archived
+- [x] B2 AWS account creation: 0.0
+- [x] B7 / B8 Identity Center and `aws sso login`: **superseded**. The course uses an IAM admin user with `aws login` (fix list #1, 0.0, 1.4 credentials export)
+- [x] B10 `jq`: never needed locally; used only in `release.yml` on the runner, where it's preinstalled (2.5)
+- [x] B11 VPC, subnets, AZs, CIDR, public vs private before any AWS build: 0.2, 0.5
+- [x] B13 IAM policy semantics and evaluation logic, cited: 0.5; the Phase 0 gate's E1
+- [ ] B15 Every lab run against a real account once: **open**, fix list #25 (all 28 modules `lastVerified: null`)
 
 ### P2 — Verification
-- [ ] Last-verified block in every module (AUDIT §1.3)
-- [ ] Re-capture sample outputs (e.g. preflight `Python 3.13.18`) from real runs
-- [ ] qa agent checks the 10 claims in AUDIT §6 (OIDC sub format, action versions, Trivy CVE, TLS policy, ECS-native blue/green, `use_lockfile`, SNS encryption, attestations, pricing, sample output)
+- [x] Last-verified block in every module: 28/28 have section 10 and `lastVerified` in front-matter
+- [ ] Re-capture sample outputs from real runs: **open**, with B15
+- [x] The 10 claims in AUDIT §6: checked in the module reviews as each topic was written (OIDC `sub` format 1.5; action versions per module; Trivy CVE 3.2; TLS policy 3.6; ECS-native blue/green 2.6; `use_lockfile` 2.2; SNS 2.8; pricing with dates per module). Re-confirm on the human run
 
 ### P3 — Cost and teardown (AUDIT §4.2)
-- [ ] "If you skip teardown: $X/day" + pricing assumptions + pricing date, every module
-- [ ] Teardown + confirmation command for every resource-creating lab
-- [ ] Month 4 (SNS/alarms/dashboards) and Month 5 (secrets, 7-day recovery) teardown
-- [ ] Month 1: teardown after Weeks 3–4; ARN lookup commands; SG deletion via CLI
-- [ ] Final teardown commands: IAM roles, OIDC provider, hosted zone, versioned state bucket
-- [ ] No ECS service left running between labs by default (CLAUDE.md rule)
+- [x] "If you skip teardown: $X/day" with pricing assumptions and dates: 28/28 modules
+- [x] Teardown and a confirmation command for every resource-creating lab: every module's section 9 (`hasTeardown: true`); reviewed by the cost agent per module
+- [x] Alarms, SNS and dashboard teardown (2.8); secrets and the recovery window (3.2)
+- [x] By-hand ECS teardown, ARN lookups, security-group deletion via CLI: 2.1
+- [x] Final teardown: IAM roles, OIDC provider, hosted zone, versioned state bucket, in a safe order: 3.6 section 9 (with 1.5 and 2.2)
+- [x] No ECS service left running by default: CLAUDE.md rule; every module ends with `teardown.sh`; `cost_report.py --leftovers` (3.6)
 
 ### P4 — Version pins (AUDIT §4.1)
-- [ ] `pip-audit`, `bandit`, `checkov` pinned (CI + local)
-- [ ] Terraform CLI pinned (apt + `setup-terraform` `terraform_version`); tighten `required_version`
-- [ ] Published tested versions for fastapi, uvicorn, pytest, httpx, boto3, requests, moto
-- [ ] `hello-world`, AWS CLI installer, `python:3.12-slim` pinned
-- [ ] Decide on `ubuntu-latest` vs pinned runner image
-- [ ] Checkov result counts tied to a pinned version (B24)
+- [x] `pip-audit`, `bandit`, `checkov` pinned in CI and locally: 3.2 (`requirements-security.txt` frozen)
+- [x] Terraform CLI pinned (`terraform_version: 1.17.2`, `required_version = "~> 1.17.0"`): 1.4, CONTRACT §4
+- [x] Tested versions for the app's Python packages: `app/requirements.txt` and `requirements-dev.txt`, every dependency pinned with `==` (1.1; 3.3 for the tracing packages)
+- [x] AWS CLI installer and base image pinned (`awscli-exe-linux-*-2.33.14.zip` in 0.0; `python:3.12.16-slim` in 1.2)
+- [x] Runner image: `ubuntu-24.04`, never `ubuntu-latest` (1.3 explains why)
+- [x] Checkov counts: 3.2 says not to compare counts across versions; Checkov pinned to 3.4.5
 
 ### P5 — Consistency
-- [ ] Region parameterized (≈20 hard-coded `us-east-1`) or option removed (D4)
-- [ ] "UI as of <date>" on all ~17 Console steps; CLI alternative where possible
-- [ ] Forward references removed/rephrased (AUDIT §4.3)
-- [ ] Secret ARN example `-AbCdEf` contradicts "never type it" (AUDIT §3.7)
-- [ ] Answer keys for Module 0 checkpoint and Month 6 review
+- [x] Region: **D4 decided 2026-12-16**, `us-east-1` only, stated in every lab (CLAUDE.md; 0.5 explains why)
+- [x] "UI as of <date>" on console steps, CLI-first: checked by qa per module
+- [x] Forward references: none found by qa in any module; **D6 decided 2026-12-16** (ban stays, generic signposts only)
+- [x] The secret-ARN example that contradicted "never type it": gone (grep `AbCdEf`: 0)
+- [x] Answer keys: `solutions/self-check.md` in all 28 modules; gate keys in `solutions/assessments/`
 
 ### P6 — Friction (AUDIT §5 🟠/🟡)
-- [ ] B3 non-Windows path; WSL virtualization note · B4 Linux permissions · B5 SSH prompts · B6 Docker Desktop checks · B9 ARM CLI installer
-- [ ] B12 `ecsTaskExecutionRole` steps · B14 teardown ordering / `DependencyViolation`
-- [ ] B16 domain alternative · B17 region · B18 HCL features explained · B19 `TFVARS_COMMON` example
-- [ ] B20 versioned bucket deletion · B21 CIDR /32 · B22 drill flag steps · B23 Trivy local install · B25 GitHub UI dates
+- [x] B3 non-Windows path and WSL virtualization note · B4 Linux permissions · B5 SSH prompts · B6 Docker checks: 0.1; B9 ARM CLI installer: 0.0's installer table
+- [x] B12 `ecsTaskExecutionRole` steps: 2.1 · B14 teardown ordering and `DependencyViolation`: 0.5, 0.6
+- [x] B16 domain alternative: HTTP on the ALB's name by default (D5), HTTPS as 3.6's optional lab · B17 region: D4 · B18 HCL features explained: 1.4, 2.2, 3.6 (dynamic blocks) · B19 `TFVARS_COMMON`: **not applicable** (the rewrite has no such variable)
+- [x] B20 versioned bucket deletion: 2.2 section 9 · B21 CIDR `/32`: 0.2 · B22 drill flag steps: 2.6 · B23 Trivy without a local install (pinned container image): 3.2 · B25 GitHub UI dates: per module
 
 ## Moved to Phase 3
 
-Logged as each Phase 1–2 module is rewritten (MAPPING.md). Planned moves:
-
 | From (legacy) | Content | → Phase 3 home | Logged |
 |---|---|---|---|
-| M2 W2–W3 | Separate env dirs, staging, prod-as-plan, promotion | 3.1 Multi-env Terraform (already written) | 2026-11-17 (planned) |
-| M3 W3 | Production-environment approvals | 3.1 / Phase 3 capstone | planned |
-| M5 W1–W4 | Threat model, secrets, scanners + gates, Checkov, fail-a-gate | 3.2 DevSecOps (already written) | 2026-11-17 (planned) |
-| M6 W1–W4 | Hardening, failure matrix, multi-env rebuild, EKS note, full `cost_report.py` | Phase 3 capstone (not yet written) | planned |
+| M2 W2–W3 | Separate env dirs, staging, prod-as-plan, promotion | 3.1 Multi-env Terraform | ✅ rewritten 2026-12-16 (session 23) |
+| M3 W3 | Production-environment approvals | 3.1 (`require_approval` per env) | ✅ 2026-12-16 |
+| M5 W1–W4 | Threat model, secrets, scanners + gates, Checkov, fail-a-gate | 3.2 DevSecOps | ✅ updated 2026-12-16 |
+| M6 W1–W4 | Audit, hardening, failure matrix, multi-env rebuild, EKS note, full `cost_report.py`, presentation | 3.6 Phase 3 capstone | ✅ written 2026-12-16 (session 24) |
 
 ## Keep (AUDIT §7)
 
@@ -406,3 +405,4 @@ Network drill (M1 §1.5), 0.3b error table, M5 fail-a-gate demos, M3 failure inj
 | 2026-12-16 | Session 22, contract reconciliation: overlaid all 1.1–2.9 reference solutions into the end-of-Phase-2 repo and checked CONTRACT §1–§6 against it. Fixed: `ci.yml`/`terraform.yml` triggers; bootstrap state local, ECR lifecycle (30 `v*` / 10 `sha-*` / untagged 7 d), `gha-deploy` scope; `ORDERS_API_KEY` not in Phase 2 (**user decision: moves to 3.2**); provider lock 6.75.0; missing `ecs-service`/`envs/dev` inputs; §5 bring-up = README sequence incl. `-backend-config`, `TF_VAR_alert_email`, `approve.sh`; §6 deploy alarm + green task. New §7: reconciliation log + Phase 3 to-do C1–C9 (PR jobs on `gha-deploy` fail: must use `gha-plan`; `init` without backend; no approval → ROLLBACK; per-env IAM scope; CLI pin 2.34.49 …). MAPPING M-8a and 2.6 rows updated | File-level diff of the overlay vs §1; variables/outputs/lifecycle/trust/tags grepped from the overlay; Phase 3 searched for every changed item; no AWS | Commit + PR; session 23 |
 | 2026-12-16 | Session 23, Phase 3 fix-up: qa review of 3.1–3.5 against the end-of-Phase-2 overlay, fixes, second qa pass, fixes. 3.1 rewritten (staging from dev's files via `versions.tf` key + `var.env`, committed `terraform.tfvars`, promote a `v*` release through `release.auto.tfvars`, `tf_plan.sh` plans promotion files, `gha-plan` reads all envs, plan/drift matrix); 3.2 C1 (app `x-api-key` check + tests, reference solution), gha-plan policy job, secrets in every env (off), CI may describe secrets; 3.3 rewritten (see #125); 3.4/3.5 updated; Phase 2 `approve.sh` bug fixed (#124); CONTRACT §7 status | pytest 23 passed (key check; tracing off/on); OTel set resolved + `pip check` in a fresh venv; `terraform fmt -check` + `validate` (1.17.2, aws 6.75.0) on the 3.3 dev env with slo + tracing and on 3.5 ops-hosts; `tf_plan.sh`, `error_budget.py`, `approve.sh` against stub CLIs; ContinueServiceDeployment params from the ECS API docs; site build: only `lastVerified` warnings; no real AWS or GitHub | Commit + PR; session 24 |
 | 2026-12-16 | Session 24, module 3.6 + Phase 3 gate (course completion) written: `assessments/phase-3-gate.md` (A–D; R1–R6 multi-env clean room, F1 failure matrix ≥ 8 real rows, F2 state-restore drill, T1–T4, K1, optional H1–H3), rubric, 7 templates, `cost_report.py` + 8 tests, `labs/state-drill` root, `debug-missing-image/break.sh` (+ `tf_plan.sh` ECR check as the fix), HTTPS track (module `https`, `ecs-service` `certificate_arn`, redirect, alias, `app_url`, mock-provider test); MAPPING B-1b scope recorded; qa/cost/voice reviews and fixes (#126) | pytest 8 passed (cost_report); `terraform fmt`/`validate` on state-drill and the dev env with HTTPS; `terraform test` 2 passed (HTTP default, HTTPS with a domain); `tf_plan.sh` ECR check and `break.sh` against stubs/scratch repo; pip-audit on the row-7 pin; site build: only `lastVerified` warnings; no real AWS or GitHub | Commit + PR; human runs |
+| 2026-12-16 | Session 25, decisions and trackers. **D4** `us-east-1` only (CLAUDE.md rule; 0.5 explains why); **D6** forward-reference ban stays, generic signposts allowed (CLAUDE.md); **D8** no week count: the home page sums `timeEstimate` (188.5–246.5 h, 28 modules; ≈ 19–25 weeks at 10 h/week, 32–42 at 6 h/week) and shows hours per phase; legacy `index.html` archived at `/legacy/` with a banner and `noindex`, unlinked from the footer. Previous/next module links added. `PROGRESS.md` AUDIT backlog reconciled (2 items open, both human runs); `CURRICULUM_INTEGRATION_CHECKLIST.md` rewritten with evidence per item; README notes updated | Local build (29 warnings: 28 × `lastVerified`, no `SITE_URL`); rendered home-page hours and pager checked in `_site`; secret/account-ID grep (placeholders only) | Commit + PR; human runs |

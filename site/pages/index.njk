@@ -10,9 +10,14 @@ title: Home
 <p><a class="cta" href="{{ diagnostic.entryUrl }}">Start here: take the entry diagnostic</a></p>
 <p>The diagnostic tells you whether to skip Phase 0, and otherwise the <strong>one</strong> module to start at. Your result and progress are saved only in this browser — there are no accounts.</p>
 
+{% set all = collections.modules | selectattr("inNav") %}
+{% set total = all | hours %}
+<h2>How long it takes</h2>
+<p>About <strong>{{ total.text }}</strong> of work across {{ all.length }} modules, from each module's own estimate. There's no fixed schedule: you move on when you pass each phase's gate. At 10 hours a week that's roughly {{ total | weeksAt(10) }} weeks; at 6 hours a week, {{ total | weeksAt(6) }} weeks.</p>
+
 {% for p in phases %}
   {% set mods = collections.modules | navModules(p.phase) %}
-  <h2>{{ p.label }}</h2>
+  <h2>{{ p.label }} <span class="small muted">({{ mods.length }} modules, {{ (mods | hours).text }})</span></h2>
   {% if mods.length %}
     <ul>
     {% for m in mods %}
