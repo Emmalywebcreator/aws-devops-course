@@ -4,7 +4,7 @@
 
 ## Root cause
 
-A new task-definition revision was registered and deployed **outside Terraform** (a manual "hotfix"). It added `ERROR_RATE=0.3` (and `LOG_LEVEL=DEBUG`, a red herring). 30% of `/orders` requests return 500 → burn rate 0.3 / 0.005 = **60**, far above 14.4. `/health` is unaffected, so the ALB keeps the task healthy and nothing "looks down".
+A new task-definition revision was registered and deployed **outside Terraform** (a manual "hotfix"), and the person who made it **approved their own blue/green deployment** and let it bake during a quiet period, so the deploy alarm saw no 5xx and didn't roll it back. It added `ERROR_RATE=0.3` (and `LOG_LEVEL=DEBUG`, a red herring). 30% of `/orders` requests return 500 → burn rate 0.3 / 0.005 = **60**, far above 14.4. `/health` is unaffected, so the ALB keeps the task healthy and nothing "looks down".
 
 ## Diagnosis path
 
@@ -29,15 +29,17 @@ A new task-definition revision was registered and deployed **outside Terraform**
    diff /tmp/env-<N-1>.json /tmp/env-<N>.json
    ```
    → `ERROR_RATE` = `0.3` added. `registeredBy` on revision N names the identity that did it (`aws ecs describe-task-definition --task-definition orders-dev:<N> --query 'taskDefinition.registeredBy'`).
-5. **Confirm drift:** `terraform -chdir=infra/envs/dev plan` wants to change the service's task definition back.
+5. **Confirm drift:** `./scripts/tf_plan.sh dev` (exit 2) wants to change the service's task definition back. 2.4's daily drift check (and 3.1's drift matrix) would have flagged this the next morning too.
 
 ## Fix — two steps, in order
 
 1. **Stop the burn (mitigate first, minutes matter):**
    ```bash
    aws ecs update-service --cluster orders-dev --service orders-api --task-definition orders-dev:<N-1>
+   ./scripts/approve.sh dev continue      # a rollback is a blue/green deployment too (2.6): approve it
    ```
-2. **Make code and reality agree:** `terraform -chdir=infra/envs/dev apply` (re-asserts the Terraform-managed revision; plan then exits 0). If the hotfix had been *wanted*, the right fix is a PR changing `container_env`, not a console/CLI edit.
+   ECS ignores deployment alarms that are already in `ALARM` when a deployment starts (https://docs.aws.amazon.com/AmazonECS/latest/developerguide/deployment-alarm-failure.html), so the alarms firing now won't cancel the rollback.
+2. **Make code and reality agree:** `./scripts/tf_plan.sh dev`. If it still shows a change (it can, depending on which revision Terraform recorded), `terraform -chdir=infra/envs/dev apply -var "image_tag=$IMAGE_TAG"` and approve; then `tf_plan.sh` exits 0. If the hotfix had been *wanted*, the right fix is a PR changing `container_env`, not a console/CLI edit.
 
 Alarm returns to `OK` once the short window (1 min in lab mode) has no breaching data.
 

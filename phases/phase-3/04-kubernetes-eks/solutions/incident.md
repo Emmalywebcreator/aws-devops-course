@@ -36,7 +36,7 @@ Fixing only cause 1 restores traffic but leaves a stuck rollout (and a time bomb
 
 ```bash
 kubectl apply -f k8s/service.yaml       # selector back to app: orders-api (and type: LoadBalancer)
-sed -e "s#IMAGE_URI#$IMAGE#" -e "s#IMAGE_TAG#$TAG#" k8s/deployment.yaml | kubectl apply -f -
+sed -e "s#IMAGE_URI#$IMAGE#" k8s/deployment.yaml | kubectl apply -f -
 kubectl -n orders rollout status deployment/orders-api --timeout=120s
 ```
 

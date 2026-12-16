@@ -37,11 +37,10 @@ Learners who look at IAM first (a reasonable guess for `ResourceInitializationEr
 
 ```bash
 aws secretsmanager restore-secret --secret-id orders/dev/api-key
-aws ecs update-service --cluster orders-dev --service orders-api --force-new-deployment >/dev/null
-# (ECS would retry on its own; forcing a deployment just speeds it up)
+# That's all: ECS keeps retrying the service's tasks, and the next attempt can read the secret.
 ```
 
-Service recovers in 1–3 minutes. The value is unchanged, so the app's API key still matches. Source: https://docs.aws.amazon.com/secretsmanager/latest/userguide/manage_delete-restore-secret.html
+Don't force a new deployment: since 2.6 every deployment is blue/green and pauses for approval, so it would leave a second (green) task waiting, and `runningCount` would read 2. Service recovers in 1–3 minutes, and the alarm email turns to `OK`. The value is unchanged, so the app's API key still matches. Source: https://docs.aws.amazon.com/secretsmanager/latest/userguide/manage_delete-restore-secret.html
 
 ## Prevention (accept any one, with reasoning)
 
@@ -52,4 +51,4 @@ Service recovers in 1–3 minutes. The value is unchanged, so the app's API key 
 
 ## Model incident note
 
-> **Impact:** orders-dev fully down 03:05–03:30 (ALB 503, 0 healthy targets). **Root cause:** `orders/dev/api-key` was scheduled for deletion during a manual clean-up; the next task start couldn't fetch it (`ResourceInitializationError`). **Fix / prevention:** restored the secret and redeployed; added a deny-delete resource policy and a CloudTrail→SNS alert on `DeleteSecret`.
+> **Impact:** orders-dev fully down 03:05–03:30 (ALB 503, 0 healthy targets). **Root cause:** `orders/dev/api-key` was scheduled for deletion during a manual clean-up; the next task start couldn't fetch it (`ResourceInitializationError`). **Fix / prevention:** restored the secret (ECS's own retries then started the task); added a deny-delete resource policy and a CloudTrail→SNS alert on `DeleteSecret`.

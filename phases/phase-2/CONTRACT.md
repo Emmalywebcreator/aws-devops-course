@@ -191,3 +191,23 @@ Matched as written: the repo layout and scripts, OIDC trust subjects (`gha-deplo
 | C7 | 3.3 (`gha-deploy` needs `cloudwatch:GetMetricData`) | `gha-deploy` is changed only by applying bootstrap by hand, from the usual clone (§2) | Say so, with the bootstrap file to edit and the `apply` |
 | C8 | 3.1–3.5 cost lines | Per-env monitoring is now 5 alarm metrics + dashboard (§6); per-deployment green task | Update the per-env "no free tier" figure to ≈ USD 0.12/day for monitoring |
 | C9 | 3.2, 3.3 (`infra/envs/dev/terraform.tfvars`) | Phase 2 has no `terraform.tfvars` in `envs/dev`, and `infra/.gitignore` doesn't ignore it | State that the module creates the file and whether it's committed (it holds no secrets; `alert_email` stays in `TF_VAR_alert_email`) |
+
+**Status, session 23 (2026-12-16): C1–C9 done**, with one correction:
+
+- **C7's fix was wrong.** The promotion gate runs on pull requests, so it can't use `gha-deploy` at all. 3.3 uses `gha-plan` and adds `cloudwatch:GetMetricData` to `plan-role.tf`.
+
+The qa review found more, also fixed:
+
+- **Dev's image tag.** 3.3, 3.4 and 3.5 read dev's tag from a `release.auto.tfvars` that dev never has. 3.3 now uses main's image; 3.4 and 3.5 use staging's release.
+- **Promotion tags.** Promotions now pin a `v*` release (kept 30 deep), not a `sha-*` build (kept 10).
+- **`tf_plan.sh`** plans an env's promotion file when it has one.
+- **Drills and incidents under blue/green (3.3).** Each one approves its deployment and sends no traffic until the bake is over. The incident's `break.sh` approves its own hotfix.
+- **3.3's OpenTelemetry pins** move to 1.46.1 / 0.67b1. FastAPI already pins `opentelemetry-api` 1.46.1, so the 1.45 line can't be installed next to it. `app/requirements.txt` now pins every transitive dependency too.
+- **3.3's app change** ships before dev is brought up. Merging later would let Deploy apply `main`'s code over the branch's alarms.
+- **The SLO module** is called with `env = var.env` in every env, with dev's lab windows set in `terraform.tfvars`.
+- **`error_budget.py`** now uses the AWS CLI and looks up the load balancer by name.
+- **The CI roles** may describe Secrets Manager secrets (3.2).
+- **Tool requirement files** (`requirements-security.txt`, `ansible/requirements.txt`) are frozen with `pip freeze`.
+- **3.5's ops hosts:** encrypted root disk, lock file committed, added to the validate loop.
+- **Every Phase 3 module** gets the credentials-export line and the 2.34.49 / 6.75.0 pins.
+- **A Phase 2 bug found by the second qa pass:** `scripts/approve.sh` (2.6, 2.7 and 2.8 reference solutions) called `continue-service-deployment` without `--service-deployment-arn`, which the ECS API requires. It now takes the waiting deployment's ARN and its hook in one query and passes both. 3.3's incident `break.sh` is fixed the same way.

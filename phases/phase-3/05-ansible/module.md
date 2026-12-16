@@ -16,8 +16,8 @@ toolsPinned:
   "amazon.aws": "12.1.0"
   "boto3": "1.44.4"
   "terraform": "1.17.2"
-  "aws-provider": "6.73.0"
-  "awscli": "2.33.14"
+  "hashicorp/aws": "6.75.0"
+  "aws-cli": "2.34.49"
 ---
 
 # Phase 3 · Module 3.5 — Ansible: configuration management for the hosts you can't containerise away
@@ -28,10 +28,10 @@ Configure two EC2 hosts to run the `aws-devops-platform` container under systemd
 
 ## 2. Prerequisites
 
-- **Gates:** [Phase 0 exit gate](../../../assessments/gate-rules.md#part-2-the-phase-0-exit-gate-module-06) passed **and Phase 2 complete** (repo matches [the Phase 2 exit contract](../../phase-2/CONTRACT.md)); an image `sha-…` exists in ECR `aws-devops-platform`.
-- **Modules:** [3.1 Multi-environment Terraform](../01-multi-env-terraform/module.md) (reads the dev image tag from `release.auto.tfvars`).
+- **Gates:** [Phase 0 exit gate](../../../assessments/gate-rules.md#part-2-the-phase-0-exit-gate-module-06) passed **and the [Phase 2 gate](../../../assessments/phase-2-gate.md) passed** (repo matches [the Phase 2 exit contract](../../phase-2/CONTRACT.md)).
+- **Modules:** [3.1 Multi-environment Terraform](../01-multi-env-terraform/module.md): the hosts run the release staging runs, from `infra/envs/staging/release.auto.tfvars` (a `v*` release, kept 30 deep by ECR's lifecycle, 2.5). [3.2 DevSecOps](../02-devsecops/module.md): `security.yml` scans this module's Terraform too.
 - **You must already be able to:** SSH to an EC2 instance with a key pair and a security group limited to your IP (Phase 0 module 0.5); write and apply Terraform (Phase 2).
-- **Tools:** Python 3.12 venv, Terraform 1.17.2, AWS CLI 2.33.14, an SSH key pair at `~/.ssh/id_ed25519` (create with `ssh-keygen -t ed25519` if needed). Installed in Lab 2: ansible-core **2.21.6**, collection `amazon.aws` **12.1.0**, ansible-lint **26.11.0**.
+- **Tools:** Python 3.12 venv, Terraform 1.17.2, AWS CLI 2.34.49, an SSH key pair at `~/.ssh/id_ed25519` (create with `ssh-keygen -t ed25519` if needed). Installed in Lab 2: ansible-core **2.21.6**, collection `amazon.aws` **12.1.0**, ansible-lint **26.11.0**.
 
 ## 3. Time estimate
 
@@ -82,7 +82,19 @@ Dry-run mode: Ansible reports what it *would* change and shows file diffs, witho
 
 ## 6. Labs
 
-> **Region:** `us-east-1`. `export AWS_REGION=us-east-1 AWS_PROFILE=<your-admin-profile>`. Repo branch: `git switch -c phase3/ansible`. New directories: `infra/ops-hosts/` (Terraform) and `ansible/`.
+> **Region:** `us-east-1`.
+>
+> **Every new terminal** (Phase 2's lines; Terraform and Ansible's `amazon.aws` inventory both use the exported credentials):
+>
+> ```bash
+> cd ~/aws-devops-platform
+> export AWS_PROFILE=p0-admin AWS_REGION=us-east-1
+> aws login --profile p0-admin          # if your session has expired
+> eval "$(aws configure export-credentials --profile p0-admin --format env)"
+> ACCOUNT_ID="$(aws sts get-caller-identity --query Account --output text)"
+> ```
+>
+> Repo branch: `git switch main && git pull && git switch -c phase3/ansible`. New directories: `infra/ops-hosts/` (Terraform) and `ansible/`. Dev on ECS stays **down**: nothing here needs it. These hosts use your own SSH key (`~/.ssh/id_ed25519`), registered by Terraform as the key pair `orders-ops`, not 0.5's `p0-core-key`: a key pair AWS generates hands you the private key once; importing your own public key means the private key never leaves your computer.
 
 ### Lab 1 — Two hosts with Terraform
 
@@ -115,9 +127,13 @@ variable "my_ip_cidr" { type = string } # your public IP as x.x.x.x/32
 data "aws_vpc" "default" { default = true }
 variable "ami_id" { type = string } # pinned Amazon Linux 2023 AMI — recorded in terraform.tfvars (see below)
 
+# Your SSH public key, passed in from your shell (TF_VAR_ssh_public_key), not read from a file here:
+# CI validates this root on every PR, and the runner has no ~/.ssh.
+variable "ssh_public_key" { type = string }
+
 resource "aws_key_pair" "ops" {
   key_name   = "orders-ops"
-  public_key = file(pathexpand("~/.ssh/id_ed25519.pub"))
+  public_key = var.ssh_public_key
 }
 
 resource "aws_security_group" "ops" {
@@ -168,12 +184,13 @@ resource "aws_instance" "host" {
   vpc_security_group_ids = [aws_security_group.ops.id]
   iam_instance_profile   = aws_iam_instance_profile.ops.name
   metadata_options { http_tokens = "required" }
+  root_block_device { encrypted = true } # encrypt the disk at rest (3.2's Checkov asks for it; free with the default AWS key)
   tags = { Name = "orders-host-${count.index + 1}", role = "orders-host" }
   # Provider default_tags don't reach the root volume; tag it explicitly so teardown checks can find it.
   volume_tags = { Name = "orders-host-${count.index + 1}", course = "aws-devops-platform", env = "ansible-lab" }
 }
 
-output "ami_id"     { value = var.ami_id }
+output "ami_id" { value = var.ami_id }
 output "public_ips" { value = aws_instance.host[*].public_ip }
 ```
 
@@ -189,10 +206,17 @@ cat infra/ops-hosts/terraform.tfvars
 (The SSM path is a moving "latest" pointer — fine for *finding* an ID, wrong for *building* from. Bumping the pinned ID later replaces both instances; that's expected.)
 
 ```bash
-STATE_BUCKET="tfstate-$(aws sts get-caller-identity --query Account --output text)-us-east-1"
-terraform -chdir=infra/ops-hosts init -backend-config="bucket=$STATE_BUCKET"
+terraform fmt infra/ops-hosts                     # 2.4's static job runs fmt -check on every PR
+export TF_VAR_ssh_public_key="$(cat ~/.ssh/id_ed25519.pub)"     # your public key (safe to share; the private key stays put)
+terraform -chdir=infra/ops-hosts init -backend-config="bucket=tfstate-${ACCOUNT_ID}-us-east-1"
 terraform -chdir=infra/ops-hosts apply -var "my_ip_cidr=$(curl -fsS https://checkip.amazonaws.com)/32"
 ```
+
+Three more things every Terraform root in this repo gets (Phase 2, 3.2):
+
+- commit `infra/ops-hosts/.terraform.lock.hcl` with the code;
+- add `infra/ops-hosts` to the `for root in …` validate loop in `terraform.yml`'s `static` job, so every PR checks it (it validates without AWS or your key: that's why the key is a variable);
+- run 3.2's IaC scan on it before you push, and fix or suppress each finding with a reason, exactly as in 3.2 Lab 4: `checkov -d infra/ops-hosts --framework terraform --compact --quiet` (in `.venv-security`). Expect findings such as the all-protocol egress rule, no detailed monitoring and no security-group descriptions; reasons like "lab hosts, destroyed the same day" are fine where they're true.
 
 - **Expected result:** `Apply complete!` with two `public_ips`.
 - **Verification command:**
@@ -203,7 +227,7 @@ ssh -o StrictHostKeyChecking=accept-new ec2-user@"$IP1" 'cat /etc/os-release | h
 # expect: Amazon Linux 2023 and a Python 3.x version
 ```
 
-- **Teardown command:** `terraform -chdir=infra/ops-hosts destroy -var "my_ip_cidr=$(curl -fsS https://checkip.amazonaws.com)/32"` (at module end).
+- **Teardown command:** `terraform -chdir=infra/ops-hosts destroy -var "my_ip_cidr=$(curl -fsS https://checkip.amazonaws.com)/32"` (at module end; `TF_VAR_ssh_public_key` set as above).
 - **Cost note:** ≈ USD 0.033/hour for both hosts.
 
 ### Lab 2 — Install Ansible and build a dynamic inventory
@@ -214,13 +238,8 @@ ssh -o StrictHostKeyChecking=accept-new ec2-user@"$IP1" 'cat /etc/os-release | h
 ```bash
 mkdir -p ansible/inventory ansible/group_vars ansible/roles/orders_host/{tasks,handlers,templates}
 python3 -m venv .venv-ansible && source .venv-ansible/bin/activate
-cat > ansible/requirements.txt <<'EOF'
-ansible-core==2.21.6
-ansible-lint==26.11.0
-boto3==1.44.4
-botocore==1.44.4
-EOF
-pip install -r ansible/requirements.txt
+pip install ansible-core==2.21.6 ansible-lint==26.11.0 boto3==1.44.4 botocore==1.44.4
+pip freeze > ansible/requirements.txt          # every package, dependencies included, pinned with == (as 1.1 did)
 
 cat > ansible/requirements.yml <<'EOF'
 collections:
@@ -292,8 +311,7 @@ aws_region: us-east-1
 ecr_registry: "{{ lookup('ansible.builtin.env', 'ECR_REGISTRY') }}"
 orders_image: "{{ ecr_registry }}/aws-devops-platform:{{ lookup('ansible.builtin.env', 'ORDERS_TAG') }}"
 orders_env:
-  APP_VERSION: "{{ lookup('ansible.builtin.env', 'ORDERS_TAG') }}"
-  LOG_LEVEL: INFO
+  LOG_LEVEL: INFO   # APP_VERSION isn't set here: the image reports its own build (baked in at build time, 1.6)
 ```
 
 `ansible/roles/orders_host/tasks/main.yml`:
@@ -397,8 +415,8 @@ Run it (Amazon Linux 2023 ships the AWS CLI, which the unit uses to log in to EC
 
 ```bash
 cd ansible
-export ECR_REGISTRY="$(aws sts get-caller-identity --query Account --output text).dkr.ecr.us-east-1.amazonaws.com"
-export ORDERS_TAG="$(sed -E 's/.*"(.*)".*/\1/' ../infra/envs/dev/release.auto.tfvars)"
+export ECR_REGISTRY="${ACCOUNT_ID}.dkr.ecr.us-east-1.amazonaws.com"
+export ORDERS_TAG="$(sed -E 's/.*"(.*)".*/\1/' ../infra/envs/staging/release.auto.tfvars)"; echo "$ORDERS_TAG"   # a v… release, not ''
 ansible-lint site.yml roles/
 ansible-playbook site.yml
 ansible-playbook site.yml          # second run
@@ -411,7 +429,7 @@ ansible-playbook site.yml          # second run
 for ip in $(terraform -chdir=../infra/ops-hosts output -json public_ips | python3 -c 'import sys,json;print(" ".join(json.load(sys.stdin)))'); do
   curl -fsS "http://$ip:8000/health"; echo; curl -fsS "http://$ip:8000/version"; echo
 done
-# expect for each host: {"status":"ok"} and {"version":"<ORDERS_TAG>"}
+# expect for each host: {"status":"ok"} and {"version":"sha-…"}: the build that release was cut from
 ansible-playbook site.yml | grep -E 'changed=[1-9]' && echo "NOT idempotent" || echo "idempotent"
 # expect: idempotent
 ```
@@ -447,7 +465,7 @@ ansible-playbook site.yml --check --diff | grep -c '^+' ; # expect: 0 (no furthe
 
 - **Scenario — the page you get:**
 
-> 🚨 **PagerDuty — 02:47 — `orders-host-2` health check FAILING (`:8000/health` connection refused, flapping).** `orders-host-1` is fine. In #ops at 02:10: *"host-2 was using a lot of memory, I capped the container. Should be fine now 👍"*. **You're on call: find what changed on host-2, restore it, and make sure it can't silently drift again.**
+> 🚨 **#ops — 02:47 — your check loop from Lab 3: `orders-host-2` `:8000/health` connection refused, on and off.** (These hosts have no alarms: 2.8's alarms watch ECS.) `orders-host-1` is fine. In #ops at 02:10: *"host-2 was using a lot of memory, I capped the container. Should be fine now 👍"*. **You're on call: find what changed on host-2, restore it, and make sure it can't silently drift again.**
 
 - **How to create the broken state** (from your `ansible/` directory, venv active, Lab 3 done):
 
@@ -487,8 +505,11 @@ Answers: `solutions/self-check.md`.
 
 ```bash
 export AWS_REGION=us-east-1
+export TF_VAR_ssh_public_key="$(cat ~/.ssh/id_ed25519.pub)"            # destroy needs every variable too
 terraform -chdir=infra/ops-hosts destroy -var "my_ip_cidr=$(curl -fsS https://checkip.amazonaws.com)/32"
 deactivate 2>/dev/null || true
+python3 scripts/check_tags.py ansible-lab; echo "exit: $?"            # expect: … nothing tagged env=ansible-lab left …, exit: 0
+                                                                       # (the tag list lags behind deletes: if it lists something, wait a minute and re-run)
 ```
 
 **Confirm nothing is left:**
@@ -507,12 +528,12 @@ aws iam get-role --role-name orders-ops-host 2>&1 | grep -q NoSuchEntity && echo
 
 Remove the hosts from your `~/.ssh/known_hosts` (`ssh-keygen -R <ip>` for each) — a new instance may later reuse an IP with a different host key, and `accept-new` will rightly refuse it.
 
-Merge `phase3/ansible` with `ansible/` and `infra/ops-hosts/` (never commit `.venv-ansible/`).
+Merge `phase3/ansible` with `ansible/` and `infra/ops-hosts/` (never commit `.venv-ansible/`; merge commit, delete the branch; UI as of 2026-12-16).
 
 ## 10. Last verified
 
-- **Date:** NOT YET VERIFIED — drafted 2026-11-17.
+- **Date:** NOT YET VERIFIED — drafted 2026-11-17; updated 2026-12-16 against the finished Phase 2 (session 23: image from staging's release, credentials, pins, frozen requirements, encrypted root disk, `fmt`). The Lab 1 HCL passes `terraform fmt -check` (1.17.2); Checkov wasn't run on it.
 - **Verified by:** —
 - **Region:** `us-east-1`
-- **Versions:** ansible-core 2.21.6 (controller Python 3.12; 2.22 requires Python ≥ 3.13) · ansible-lint 26.11.0 · amazon.aws 12.1.0 · boto3/botocore 1.44.4 · Terraform 1.17.2 · AWS provider ~> 6.73 · AWS CLI 2.33.14 · AMI: Amazon Linux 2023, ID pinned in `infra/ops-hosts/terraform.tfvars` (looked up once via SSM)
+- **Versions:** ansible-core 2.21.6 (controller Python 3.12; 2.22 requires Python ≥ 3.13) · ansible-lint 26.11.0 · amazon.aws 12.1.0 · boto3/botocore 1.44.4 · Terraform 1.17.2 · `hashicorp/aws` 6.75.0 · AWS CLI 2.34.49 · AMI: Amazon Linux 2023, ID pinned in `infra/ops-hosts/terraform.tfvars` (looked up once via SSM)
 - **Notes:** versions read from PyPI and Ansible Galaxy on 2026-11-17. No command run against AWS. Target-Python support and inventory group naming confirmed by the qa agent on 2026-11-17.
