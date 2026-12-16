@@ -41,8 +41,18 @@ aws-devops-platform/
 │   ├── env_is_up.sh          # <env>: prints up=true|false; exit 1 on unexpected errors (2.4)
 │   └── tf_plan.sh            # <env>: plan against live state + live image tag; exit 0/2/1 like -detailed-exitcode (2.4)
 └── docs/
-    └── runbook.md
+    ├── runbook.md            # release, approve, roll back, alarms (2.6, 2.8)
+    ├── slo.md                # availability 99.5%, latency 95% ≤ 300 ms (2.7)
+    ├── incidents/            # TEMPLATE.md + the 2.8 drill report
+    ├── adr/                  # 0001–0005: no NAT, single dev, ECS blue/green, OIDC, S3 state + local bootstrap state (2.9)
+    ├── cost.md               # real Phase 2 cost from Cost Explorer, by phase/env tag (2.9)
+    ├── phase-2-summary.md    # one-page system summary (2.9)
+    └── phase-2-evidence.md   # Phase 2 gate evidence (2.9)
 ```
+
+README.md has a **Rebuild from scratch** section, proven by a clean-room rebuild (2.9).
+
+**Account state after 2.9:** the user-defined tag keys `course`, `phase` and `env` are **active cost allocation tags** (backfilled to the start of Phase 2), so Phase 3 cost reports can group by `env` without a 24-hour wait. Bootstrap's Terraform state is still a **local file** in the learner's usual clone (ADR 0005); Phase 3 must not assume it's in S3.
 
 ## 2. Long-lived bootstrap (`infra/bootstrap/`, local or S3 state)
 
