@@ -83,6 +83,12 @@
 
     {% if kind == "module" and thisModule and thisModule.inNav %}
       <p><button type="button" class="btn" data-mark-done="{{ thisModule.id }}">Mark module {{ thisModule.id }} complete</button></p>
+      {% set nb = collections.modules | neighbours(thisModule.id) %}
+      <nav class="pager small" aria-label="Previous and next module">
+        {% if nb.prev %}<a rel="prev" href="{{ nb.prev.url }}">← {{ nb.prev.id }} {{ nb.prev.title }}</a>{% endif %}
+        {% if nb.prev and nb.next %} · {% endif %}
+        {% if nb.next %}<a rel="next" href="{{ nb.next.url }}">{{ nb.next.id }} {{ nb.next.title }} →</a>{% endif %}
+      </nav>
     {% endif %}
 
     {% if page.url == diagnostic.entryUrl %}
@@ -91,7 +97,7 @@
   </main>
 </div>
 <footer class="footer small muted">
-  Content: <code>/phases</code>, <code>/assessments</code>. Progress is saved only in this browser. <a href="/legacy/">Legacy single-page course</a>.
+  Content: <code>/phases</code>, <code>/assessments</code>. Progress is saved only in this browser.
 </footer>
 <script type="application/json" id="site-data">{"modules": {{ collections.modules | json | safe }}, "diagnostic": {{ diagnostic | json | safe }}}</script>
 <script src="/assets/app.js" defer></script>

@@ -1,6 +1,6 @@
 # AWS DevOps Engineering Course
 
-Static site for the phased aws-devops-platform course, built with Eleventy from `/phases`, `/assessments` and `/solutions`. The original single-page course (`index.html`) is still served at `/legacy/`.
+Static site for the phased aws-devops-platform course, built with Eleventy from `/phases`, `/assessments` and `/solutions`. The original single-page course (`index.html`) is archived at `/legacy/`.
 
 ## Deploy on Vercel
 
@@ -16,4 +16,5 @@ Edit module content under `/phases` (with front-matter per `/templates/module-fr
 ## Notes
 
 - Learner progress (checklists, completed parts, planner) is stored in each visitor's browser (`localStorage`), not on a server.
-- Fonts load from Google Fonts; everything else is in `index.html`.
+- Course length isn't hand-written: the home page adds up each module's `timeEstimate` (decision D8).
+- The legacy single-page course (`index.html`) is archived at `/legacy/`, with a banner pointing to the current course and `noindex` for search engines. It isn't linked from the site.
