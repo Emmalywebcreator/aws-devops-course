@@ -14,7 +14,7 @@ toolsPinned:
   "eksMinorVersion": "1.36"
   "kubectl": "v1.36.6"
   "eksctl": "v0.231.0"
-  "awscli": "2.33.14"
+  "aws-cli": "2.34.49"
 ---
 
 # Phase 3 · Module 3.4 — Kubernetes on EKS: re-deploy the same app
@@ -25,10 +25,10 @@ Run the same `aws-devops-platform` image you ship to ECS on an EKS cluster — d
 
 ## 2. Prerequisites
 
-- **Gates:** [Phase 0 exit gate](../../../assessments/gate-rules.md#part-2-the-phase-0-exit-gate-module-06) passed **and Phase 2 complete** (repo matches [the Phase 2 exit contract](../../phase-2/CONTRACT.md)). You need an image in ECR `aws-devops-platform` tagged `sha-…` (contract §2–3).
-- **Modules:** [3.1 Multi-environment Terraform](../01-multi-env-terraform/module.md) (for `release.auto.tfvars` — this module reads the dev image tag from it).
-- **You must already understand:** ECS task vs service, target health checks, rolling deploys (Phase 2), VPC public subnets and why NAT Gateways cost money (Phase 0 module 0.5).
-- **Tools:** AWS CLI 2.33.14; installed in Lab 1: kubectl **v1.36.6**, eksctl **v0.231.0**.
+- **Gates:** [Phase 0 exit gate](../../../assessments/gate-rules.md#part-2-the-phase-0-exit-gate-module-06) passed **and the [Phase 2 gate](../../../assessments/phase-2-gate.md) passed** (repo matches [the Phase 2 exit contract](../../phase-2/CONTRACT.md)).
+- **Modules:** [3.1 Multi-environment Terraform](../01-multi-env-terraform/module.md): this module runs the release staging runs, from `infra/envs/staging/release.auto.tfvars` (a `v*` release: ECR keeps those 30 deep, 2.5).
+- **You must already understand:** ECS task vs service, target health checks, the circuit breaker (2.3), blue/green with approval and alarm rollback (2.6), VPC public subnets and why NAT Gateways cost money (0.5).
+- **Tools:** AWS CLI 2.34.49; installed in Lab 1: kubectl **v1.36.6**, eksctl **v0.231.0**.
 
 ## 3. Time estimate
 
@@ -59,7 +59,9 @@ ECS is AWS-only and simpler. **Kubernetes** is the same API on every cloud and o
 | You know (ECS) | Kubernetes equivalent | What's different |
 |---|---|---|
 | Task definition | **Pod** spec (inside a Deployment) | Pods are usually never created directly |
-| Service (desired count, rolling deploy) | **Deployment** (+ ReplicaSet) | Keeps history; `kubectl rollout undo` |
+| Service (desired count) and how it replaces tasks | **Deployment** (+ ReplicaSet), `strategy: RollingUpdate` | A rolling update replaces pods a few at a time, like ECS's rolling updates in 2.3. Keeps history; `kubectl rollout undo` |
+| Circuit breaker (2.3): stop a release whose tasks never get healthy | `progressDeadlineSeconds` + `kubectl rollout status` | Kubernetes marks the rollout failed but does **not** roll back by itself: you run `rollout undo` (Lab 3) |
+| Blue/green with a test listener, a person's approval and alarm rollback (2.6) | **No built-in equivalent** | Needs an extra controller (for example Argo Rollouts): out of scope here. Plain Kubernetes gives you rolling updates only |
 | Target group + health check | **Service** + **readiness probe** | A pod only receives traffic while *ready* |
 | ALB | **Service `type: LoadBalancer`** (or Ingress) | Kubernetes asks AWS to create the LB for you |
 | Cluster (capacity provider) | **Nodes** (EC2 in a managed node group) | You pay for nodes whether pods use them or not |
@@ -83,7 +85,19 @@ A Service finds its pods by **label selector** (`app: orders-api`). If the selec
 
 ## 6. Labs
 
-> **Region:** `us-east-1` for every lab. `export AWS_REGION=us-east-1 AWS_PROFILE=<your-admin-profile>`. Work in your `aws-devops-platform` repo on `git switch -c phase3/eks`; manifests go in `k8s/`.
+> **Region:** `us-east-1` for every lab.
+>
+> **Every new terminal** (Phase 2's lines; eksctl and kubectl use the exported credentials too):
+>
+> ```bash
+> cd ~/aws-devops-platform
+> export AWS_PROFILE=p0-admin AWS_REGION=us-east-1
+> aws login --profile p0-admin          # if your session has expired
+> eval "$(aws configure export-credentials --profile p0-admin --format env)"
+> ACCOUNT_ID="$(aws sts get-caller-identity --query Account --output text)"
+> ```
+>
+> Work on a branch: `git switch main && git pull && git switch -c phase3/eks`; manifests go in `k8s/`. Dev on ECS stays **down** for this whole module: nothing here needs it.
 
 ### Lab 1 — Install tools and create the cluster (no NAT)
 
@@ -190,7 +204,6 @@ spec:
           image: IMAGE_URI            # replaced at apply time — never "latest"
           ports: [{ containerPort: 8000 }]
           env:
-            - { name: APP_VERSION, value: IMAGE_TAG }
             - { name: LOG_LEVEL, value: INFO }
           readinessProbe:
             httpGet: { path: /health, port: 8000 }
@@ -217,14 +230,14 @@ spec:
   ports: [{ port: 80, targetPort: 8000 }]
 ```
 
-Apply with the dev image (same bits as ECS):
+Apply with the release staging runs (same bits as ECS):
 
 ```bash
-ACCOUNT_ID="$(aws sts get-caller-identity --query Account --output text)"
-TAG="$(sed -E 's/.*"(.*)".*/\1/' infra/envs/dev/release.auto.tfvars)"
+TAG="$(sed -E 's/.*"(.*)".*/\1/' infra/envs/staging/release.auto.tfvars)"; echo "$TAG"    # a v… release, not ''
 IMAGE="$ACCOUNT_ID.dkr.ecr.us-east-1.amazonaws.com/aws-devops-platform:$TAG"
+aws ecr describe-images --repository-name aws-devops-platform --image-ids imageTag="$TAG" --query 'imageDetails[0].imageTags' --output text   # it exists
 kubectl apply -f k8s/namespace.yaml
-sed -e "s#IMAGE_URI#$IMAGE#" -e "s#IMAGE_TAG#$TAG#" k8s/deployment.yaml | kubectl apply -f -
+sed -e "s#IMAGE_URI#$IMAGE#" k8s/deployment.yaml | kubectl apply -f -
 kubectl apply -f k8s/service.yaml
 kubectl -n orders rollout status deployment/orders-api --timeout=180s
 ```
@@ -240,7 +253,8 @@ kubectl -n orders get endpointslices -l kubernetes.io/service-name=orders-api -o
 # expect: 2 endpoint addresses
 kubectl -n orders port-forward service/orders-api 8080:80 >/dev/null & sleep 3
 curl -s localhost:8080/health; echo; curl -s localhost:8080/version; echo; kill %1
-# expect: {"status":"ok"} and {"version":"<TAG>"}
+# expect: {"status":"ok"} and {"version":"sha-…"}: the build that release was cut from. The image reports
+#   its own version (APP_VERSION is baked in at build time, 1.6), so don't override it in the manifest.
 ```
 
 - **Teardown command:** `kubectl delete namespace orders` (at module end).
@@ -298,7 +312,7 @@ aws elb describe-load-balancers --query "LoadBalancerDescriptions[?DNSName=='$LB
 
 - **Scenario — the page you get:**
 
-> 🚨 **PagerDuty — 09:31 — orders-eks synthetic check FAILED: `GET http://<lb>/health` → connection error / 503 for 3 min.** `kubectl get pods`: everything `Running`. A teammate says they did "a quick label tidy-up and a probe fix" at 09:25 with `kubectl` directly. **You're on call: restore traffic first, then get the rollout healthy, and list every cause.**
+> 🚨 **#ops — 09:31 — a teammate: "the orders-eks address has been failing for 3 minutes: `GET http://<lb>/health` → connection error / 503."** (The cluster has no alarms of its own: 2.8's alarms watch ECS.) `kubectl get pods`: everything `Running`. A teammate says they did "a quick label tidy-up and a probe fix" at 09:25 with `kubectl` directly. **You're on call: restore traffic first, then get the rollout healthy, and list every cause.**
 
 - **How to create the broken state** (Lab 4's LoadBalancer Service must exist):
 
@@ -383,12 +397,14 @@ aws ec2 describe-vpcs --vpc-ids "$VPC_ID" 2>&1 | grep -q InvalidVpcID.NotFound &
 
 If a stack is `DELETE_FAILED`, the usual cause is an orphaned load balancer or ENI in the VPC: run step 1's `describe-load-balancers` without the VPC filter, delete what's left, then re-run `eksctl delete cluster`.
 
-Merge `phase3/eks` with `k8s/` and `infra/eks/cluster.yaml` (Service back to `type: ClusterIP` as the committed default).
+None of this is tagged `course`/`env` the way Phase 2's Terraform is: the Classic Load Balancer is created by Kubernetes and the stacks by eksctl. That's why these checks are direct, not `check_tags.py`. Finish with 2.9's all-region T4 loop (instances, Elastic IPs, NAT Gateways, unattached volumes, load balancers): expect no output.
+
+Merge `phase3/eks` with `k8s/` and `infra/eks/cluster.yaml` (Service back to `type: ClusterIP` as the committed default; merge commit, delete the branch; UI as of 2026-12-16). Dev is down, so the Deploy run only publishes.
 
 ## 10. Last verified
 
-- **Date:** NOT YET VERIFIED — drafted 2026-11-17.
+- **Date:** NOT YET VERIFIED — drafted 2026-11-17; updated 2026-12-16 against the finished Phase 2 (session 23: image from staging's release, credentials, ECS-to-Kubernetes mapping).
 - **Verified by:** —
 - **Region:** `us-east-1`
-- **Versions:** Kubernetes / EKS 1.36 (front-matter `eksMinorVersion` — minor-version exception, `templates/module-frontmatter.md`; record the server patch version from `kubectl version` on the verification run) · kubectl v1.36.6 · eksctl v0.231.0 · AWS CLI 2.33.14 · node AMI: eksctl default for 1.36 (record the AMI ID from `kubectl get nodes -o wide` / the node group)
+- **Versions:** Kubernetes / EKS 1.36 (front-matter `eksMinorVersion` — minor-version exception, `templates/module-frontmatter.md`; record the server patch version from `kubectl version` on the verification run) · kubectl v1.36.6 · eksctl v0.231.0 · AWS CLI 2.34.49 · node AMI: eksctl default for 1.36 (record the AMI ID from `kubectl get nodes -o wide` / the node group)
 - **Notes:** versions read from dl.k8s.io, GitHub releases and the EKS version page on 2026-11-17 (1.37, 1.36, 1.35, 1.34 in standard support). No command run against AWS. Default CLB behaviour confirmed against the EKS docs by the qa agent on 2026-11-17.

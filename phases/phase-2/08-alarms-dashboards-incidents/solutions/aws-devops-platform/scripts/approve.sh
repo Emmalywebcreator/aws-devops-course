@@ -16,10 +16,12 @@ DEPLOYMENTS="$(aws ecs list-service-deployments --cluster "$CLUSTER" --service "
   --query 'serviceDeployments[].serviceDeploymentArn' --output text)"
 [ -n "$DEPLOYMENTS" ] && [ "$DEPLOYMENTS" != "None" ] || { echo "approve: no deployment in progress on $CLUSTER/$SERVICE" >&2; exit 1; }
 
+# The deployment that's waiting, and its hook: ContinueServiceDeployment needs both.
 # shellcheck disable=SC2086  # several ARNs, space-separated, are several arguments
-HOOK="$(aws ecs describe-service-deployments --service-deployment-arns $DEPLOYMENTS \
-  --query "serviceDeployments[].lifecycleHookDetails[?status=='AWAITING_ACTION'][].hookId | [0]" --output text)"
-[ -n "$HOOK" ] && [ "$HOOK" != "None" ] || { echo "approve: the deployment isn't waiting for approval (yet?): try again in a minute" >&2; exit 1; }
+read -r DEPLOYMENT HOOK <<< "$(aws ecs describe-service-deployments --service-deployment-arns $DEPLOYMENTS \
+  --query "serviceDeployments[?lifecycleHookDetails[?status=='AWAITING_ACTION']] | [0].[serviceDeploymentArn, lifecycleHookDetails[?status=='AWAITING_ACTION'] | [0].hookId]" \
+  --output text)"
+[ -n "${HOOK:-}" ] && [ "$HOOK" != "None" ] || { echo "approve: the deployment isn't waiting for approval (yet?): try again in a minute" >&2; exit 1; }
 
-aws ecs continue-service-deployment --hook-id "$HOOK" --action "$ACTION" > /dev/null
+aws ecs continue-service-deployment --service-deployment-arn "$DEPLOYMENT" --hook-id "$HOOK" --action "$ACTION" > /dev/null
 echo "approve: $ACTION sent for $CLUSTER/$SERVICE (hook $HOOK)"
